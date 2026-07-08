@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "driver": "claude-code-attended",
-  "session_id": "yantra-init-first-lap",
-  "heartbeat": "2026-07-08T03:02:27Z"
+  "driver": "gaurav-attended",
+  "session_id": "sess-1783540579",
+  "heartbeat": "2026-07-08T20:33:28Z"
 }

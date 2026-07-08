@@ -40,7 +40,7 @@
     {
       "id": "E-001",
       "title": "Repo skeleton, config, and shared data I/O",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -73,7 +73,7 @@
     {
       "id": "E-002",
       "title": "make_holdouts.py and non-trap task splits (T1-T5)",
-      "status": "pending",
+      "status": "active",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -94,7 +94,7 @@
       "depends_on": [
         "E-001"
       ],
-      "sprint": null,
+      "sprint": "S-3",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",

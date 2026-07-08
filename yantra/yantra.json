@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "plugin_version": "1.9.0",
+  "merge_style": "merge",
+  "ux_boot_cmd": null,
+  "ml_paths": null,
+  "platform": "unknown",
+  "intake_mode": "from-scratch",
+  "has_ui": false,
+  "test_runner": null,
+  "repo_dials": {
+    "execution": "delegated",
+    "economy_profile": false,
+    "models": {
+      "orchestrator": "claude-opus-4-8",
+      "coder": "claude-sonnet-5",
+      "auditor": "claude-opus-4-8",
+      "lenses": "claude-sonnet-5",
+      "verifiers": "claude-sonnet-5",
+      "explorer": "claude-haiku-4-5-20251001",
+      "prompt_hooks": "claude-haiku-4-5-20251001"
+    },
+    "tier_ladder": [
+      "claude-haiku-4-5-20251001",
+      "claude-sonnet-5",
+      "claude-opus-4-8",
+      "claude-fable-5"
+    ],
+    "gate": "soft",
+    "escalation": {
+      "scope_deviation_pct": 25,
+      "suite_pass_pct": 100
+    },
+    "spend_ceiling_usd": 50,
+    "ml": {
+      "run_budget": 25,
+      "hours_budget": 8,
+      "holdout_peeks": 3,
+      "k": 5,
+      "margin_floor": 0.005
+    },
+    "exporters": {
+      "allowlist": [
+        "csv"
+      ]
+    },
+    "notifications": {
+      "webhook_allowlist": []
+    },
+    "auto_migrate": false,
+    "documentation_strictness": "advisory",
+    "process_enforcement": "advisory"
+  }
+}

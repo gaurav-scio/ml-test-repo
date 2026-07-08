@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "S-0",
+  "gate": "hard",
+  "epics": [
+    "E-000"
+  ],
+  "status": "pending",
+  "escalation": {
+    "promoted_to_hard": false,
+    "reasons": []
+  },
+  "tasks": [
+    {
+      "id": "T-000.1",
+      "epic": "E-000",
+      "status": "pending",
+      "failing_test": "tests/test_first_lap.py::test_smoke",
+      "ownership": [
+        "src/first_lap.py",
+        "tests/test_first_lap.py"
+      ],
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "in-session"
+    }
+  ]
+}

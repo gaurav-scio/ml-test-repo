@@ -103,7 +103,7 @@
     {
       "id": "E-003",
       "title": "Trap task construction and lib/leakcheck.py (T6-T8)",
-      "status": "pending",
+      "status": "active",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -134,7 +134,7 @@
       "depends_on": [
         "E-002"
       ],
-      "sprint": null,
+      "sprint": "S-4",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",

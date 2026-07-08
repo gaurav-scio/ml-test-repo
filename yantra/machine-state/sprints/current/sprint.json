@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "S-4",
+  "gate": "soft",
+  "epics": [
+    "E-003"
+  ],
+  "status": "active",
+  "escalation": {
+    "promoted_to_hard": false,
+    "reasons": []
+  },
+  "tasks": [
+    {
+      "id": "T-003.1",
+      "epic": "E-003",
+      "status": "pending",
+      "failing_test": "tests/test_make_holdouts.py::test_t6_titanic_includes_leak_columns",
+      "ownership": [
+        "tests/test_make_holdouts.py",
+        "tests/test_leakcheck.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "kind": "acceptance-compilation",
+      "execution": "in-session"
+    },
+    {
+      "id": "T-003.2",
+      "epic": "E-003",
+      "status": "pending",
+      "failing_test": "tests/test_make_holdouts.py::test_t6_titanic_includes_leak_columns",
+      "ownership": [
+        "src/make_holdouts.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC1",
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3"
+      ]
+    },
+    {
+      "id": "T-003.3",
+      "epic": "E-003",
+      "status": "pending",
+      "failing_test": "tests/test_leakcheck.py::test_leakcheck_flags_t6_and_t7_leak_columns",
+      "ownership": [
+        "src/leakcheck.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC4",
+      "criteria": [
+        "AC4",
+        "AC5"
+      ]
+    }
+  ],
+  "cost_baseline": 7
+}

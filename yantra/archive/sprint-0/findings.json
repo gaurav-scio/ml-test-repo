@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "findings": [
+    {
+      "id": "F-001",
+      "source": "auditor",
+      "violation": "scope-fence: 4942e59 adds a top-level file that matches NO acceptance_criteria token \u2014 no criterion covers this path. A green suite is a lower bound; this is the cheap upper-bound (scope) signal complementing the four-lens review.",
+      "principle_id": "P-SCOPE",
+      "principle_version": 1,
+      "location": "4942e59:1",
+      "severity": "minor",
+      "proposed_fix": "confirm 4942e59 is in scope: if it is, add/clarify an acceptance criterion that covers it; if not, drop it from this epic (it is unrequested work).",
+      "resolution": "rejected",
+      "waiver_reason": null,
+      "epic": "E-000",
+      "triage": {
+        "false_positive": true,
+        "session_id": "yantra-init-first-lap",
+        "reason": "audit.py invoked with --diff set to the commit SHA instead of actual changed file paths (orchestrator tooling error); the resulting scope-fence finding on path '4942e59' is spurious and does not correspond to any real file"
+      },
+      "data": {
+        "signature": "fp::P-SCOPE",
+        "false_positive": true
+      }
+    }
+  ]
+}

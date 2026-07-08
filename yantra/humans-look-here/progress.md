@@ -1,15 +1,6 @@
 # Progress
 
-**Sprint S-0** (pending) — **0.0% complete** (0/1 tasks)
-
-## Current task
-- `T-000.1` — **pending** (failing_test: `tests/test_first_lap.py::test_smoke`)
-
-## Last 3 commits
-- `0f11a31` 2026-07-07T22:29:45-04:00 — first commit
-
-## Pending gates
-- Sprint `S-0`: **hard** gate [HALT — awaiting human] — sprint gate is hard
+_No active sprint._
 
 ## Milestones
 **0 of 2 milestones done**
@@ -24,8 +15,3 @@
     - `E-006` — run_study.py orchestration: pending
     - `E-007` — analyze.py paired comparison and leakage reporting: pending
     - `E-008` — README operator runbook and final repo hygiene: pending
-
-## Stalls
-- OK: last state transition 2026-07-08T03:02:00Z (2s ago, within the 30 min window).
-
-_Rendered 2026-07-08T03:02:02Z — pure function over disk; reflects state, mutates nothing._

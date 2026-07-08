@@ -4,7 +4,7 @@
     {
       "id": "M-1",
       "title": "Initial goals",
-      "status": "pending",
+      "status": "done",
       "source": "onboard",
       "approved": true,
       "approved_ts": "2026-07-08T02:33:48Z"
@@ -12,7 +12,7 @@
     {
       "id": "M-2",
       "title": "Build the Yantra-vs-vanilla ML study harness (spec.md E1-E8)",
-      "status": "pending",
+      "status": "active",
       "source": "extend",
       "approved": true,
       "approved_ts": "2026-07-08T02:55:27Z"
@@ -22,7 +22,7 @@
     {
       "id": "E-000",
       "title": "First lap: walk the loop once",
-      "status": "pending",
+      "status": "done",
       "milestone": "M-1",
       "source": "onboard",
       "acceptance_criteria": [
@@ -40,7 +40,7 @@
     {
       "id": "E-001",
       "title": "Repo skeleton, config, and shared data I/O",
-      "status": "pending",
+      "status": "active",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -64,7 +64,7 @@
         }
       ],
       "depends_on": [],
-      "sprint": null,
+      "sprint": "S-2",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",

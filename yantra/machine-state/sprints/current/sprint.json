@@ -1,31 +1,96 @@
 {
   "schema_version": 1,
-  "id": "S-0",
-  "gate": "hard",
+  "id": "S-2",
+  "gate": "soft",
   "epics": [
-    "E-000"
+    "E-001"
   ],
-  "status": "pending",
+  "status": "active",
   "escalation": {
     "promoted_to_hard": false,
     "reasons": []
   },
   "tasks": [
     {
-      "id": "T-000.1",
-      "epic": "E-000",
+      "id": "T-001.1",
+      "epic": "E-001",
       "status": "pending",
-      "failing_test": "tests/test_first_lap.py::test_smoke",
+      "failing_test": "tests/test_env.py::test_requirements_install",
       "ownership": [
-        "src/first_lap.py",
-        "tests/test_first_lap.py"
+        "tests/test_env.py",
+        "tests/test_dataio.py",
+        "tests/test_repo_skeleton.py"
       ],
+      "ownership_confidence": "soft",
       "budget": {
         "runs": 25,
         "hours": 8
       },
       "waivers_used": 0,
+      "kind": "acceptance-compilation",
       "execution": "in-session"
+    },
+    {
+      "id": "T-001.2",
+      "epic": "E-001",
+      "status": "pending",
+      "failing_test": "tests/test_env.py::test_requirements_install",
+      "ownership": [
+        "src/env.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC1",
+      "criteria": [
+        "AC1"
+      ]
+    },
+    {
+      "id": "T-001.3",
+      "epic": "E-001",
+      "status": "pending",
+      "failing_test": "tests/test_dataio.py::test_load_config",
+      "ownership": [
+        "src/dataio.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC2",
+      "criteria": [
+        "AC2",
+        "AC4"
+      ]
+    },
+    {
+      "id": "T-001.4",
+      "epic": "E-001",
+      "status": "pending",
+      "failing_test": "tests/test_repo_skeleton.py::test_gitignore_excludes_holdouts_and_work",
+      "ownership": [
+        "src/repo_skeleton.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC3",
+      "criteria": [
+        "AC3"
+      ]
     }
-  ]
+  ],
+  "cost_baseline": 1
 }

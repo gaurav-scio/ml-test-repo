@@ -57,3 +57,16 @@ _Sprint S-0 closed; conventions/gotchas reviewed at the boundary._
 - Model **cannot** commit anything to `yantra/` or edit `.claude/settings*.json`
   itself when blocked by pathguard/auto-mode, regardless of how explicitly the
   human authorizes it in chat. Only a human-issued command bypasses this.
+- **The Stop hook's "ungated work" check also ignores `.yantraignore`.**
+  `gate.py --event stop`'s `_has_ungated_work_since_last_close` flags ANY
+  trailerless commit touching a file since the last real task close as
+  "ungated work" — it doesn't consult `.yantraignore`, so a legitimate,
+  trailer-exempt `yantra/**`-only chore commit (made between tasks, e.g. a
+  session-handoff memory update) still trips it when there's no `active` task
+  in `sprint.json`. This forces the Stop-loop guard to block/continue even
+  though nothing is actually wrong. It self-resolves: the guard allows at most
+  2 forced continuations before letting the stop through (marking the "task"
+  unverified, which is a false flag in this case, not a real problem). Don't
+  fabricate an active task or a bogus trailer to work around it — just let the
+  natural continuation limit run out, or start real work on the next task if
+  there's something to do anyway.

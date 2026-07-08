@@ -38,7 +38,7 @@
     {
       "id": "T-001.2",
       "epic": "E-001",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_env.py::test_requirements_install",
       "ownership": [
         "src/env.py",
@@ -54,6 +54,9 @@
       "criterion": "AC1",
       "criteria": [
         "AC1"
+      ],
+      "ownership_actual": [
+        "requirements.txt"
       ]
     },
     {

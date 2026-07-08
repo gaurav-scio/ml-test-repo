@@ -1,14 +1,14 @@
 # Progress
 
-**Sprint S-2** (active) — **25.0% complete** (1/4 tasks)
+**Sprint S-2** (active) — **50.0% complete** (2/4 tasks)
 
 ## Current task
-- `T-001.2` — **pending** (failing_test: `tests/test_env.py::test_requirements_install`)
+- `T-001.3` — **pending** (failing_test: `tests/test_dataio.py::test_load_config`)
 
 ## Last 3 commits
+- `83dde04` 2026-07-08T13:26:23-04:00 — feat(env): add requirements.txt for CPU-only ML harness deps (AC1)
+- `fc0d98b` 2026-07-08T13:25:52-04:00 — sync yantra state after T-001.2
 - `84c991f` 2026-07-07T23:59:23-04:00 — test: compile E-001 acceptance criteria AC1-AC4 into failing tests
-- `4ae955b` 2026-07-07T23:58:56-04:00 — chore: yantra state + adopt .yantraignore (yantra/** trailer-exempt)
-- `4942e59` 2026-07-07T23:16:24-04:00 — feat(first_lap): implement greeting() to satisfy smoke test
 
 ## Pending gates
 - Sprint `S-2`: **soft** gate [open] — soft gate — rolls on, flagged for async review
@@ -28,6 +28,6 @@
     - `E-008` — README operator runbook and final repo hygiene: pending
 
 ## Stalls
-- OK: last state transition 2026-07-08T14:19:58Z (0s ago, within the 30 min window).
+- OK: last state transition 2026-07-08T17:26:53Z (0s ago, within the 30 min window).
 
-_Rendered 2026-07-08T14:19:58Z — pure function over disk; reflects state, mutates nothing._
+_Rendered 2026-07-08T17:26:53Z — pure function over disk; reflects state, mutates nothing._

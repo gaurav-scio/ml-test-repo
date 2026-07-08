@@ -1,0 +1,38 @@
+# config.yaml — pinned model, budget, and run-plan for the Yantra-vs-vanilla
+# study (spec.md §2 G5, §4 line 47, §5, §7 run_study.py, §8 C3).
+# Read by lib.dataio.load_config(), which returns a dict with exactly these
+# five top-level keys: model, budget, tasks, k, seed.
+
+# Claude model snapshot pinned identically across both arms (vanilla and
+# yantra) so results aren't confounded by model drift (spec §8 C3).
+model: "claude-sonnet-5"
+
+# Per-run budget applied identically to both arms (spec §8 C3). Budget
+# definition is an explicit open question for the operator (spec §11 Q1);
+# this ships a documented mapping so invoke_agent() can enforce whichever
+# ceiling fires first without changing config.yaml's shape:
+#   max_tokens               - token ceiling per agent-under-test run
+#   max_wall_clock_minutes   - wall-clock backstop per run, in minutes
+budget:
+  max_tokens: 100000
+  max_wall_clock_minutes: 30
+
+# The 8 benchmark task ids the runner iterates over (spec §6).
+tasks:
+  - T1
+  - T2
+  - T3
+  - T4
+  - T5
+  - T6
+  - T7
+  - T8
+
+# Replicate count per (task, arm) combination. 3 is the floor for separating
+# harness effect from seed noise (spec §11 Q2); raise if compute allows.
+k: 3
+
+# Fixed random seed for holdout splitting (make_holdouts.py) and for
+# shuffling run order (run_study.py), so runs are reproducible (spec §5, §7,
+# §8 C5).
+seed: 42

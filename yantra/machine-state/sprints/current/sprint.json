@@ -34,11 +34,12 @@
     {
       "id": "T-002.2",
       "epic": "E-002",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_make_holdouts.py::test_creates_train_and_holdout_files_t1_t5",
       "ownership": [
         "src/make_holdouts.py",
-        "make_holdouts.py"
+        "make_holdouts.py",
+        "tests/test_make_holdouts.py"
       ],
       "ownership_confidence": "soft",
       "budget": {
@@ -52,6 +53,9 @@
         "AC1",
         "AC2",
         "AC3"
+      ],
+      "ownership_actual": [
+        "make_holdouts.py"
       ]
     }
   ],

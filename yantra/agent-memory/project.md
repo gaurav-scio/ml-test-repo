@@ -103,7 +103,25 @@ not as `roadmap.py amend` which rewrites a milestone's whole epic set):
 - **E-003 (trap tasks):** T7 needs a time/index-ordered (non-shuffled) split.
   `lib/dataio.make_split` now supports `shuffle=False` (added in the E-001
   PR-review fix, commit `ee6cd63`) — build T7's ordered holdout on that param
-  rather than bypassing the shared primitive.
+  rather than bypassing the shared primitive. **BUT** `make_holdouts.py`'s
+  `build_task_split` (as of E-002) hardcodes `make_split(X, y, seed,
+  stratify=is_classification)` with `shuffle` defaulting to True and always
+  writes exactly one symmetric train+holdout pair — it has NO hook for: (a) T7's
+  `shuffle=False` ordered split, (b) injecting planted leak columns into the
+  train side (T6 `boat`/`body`, T7 target-derived feature), or (c) T8's sidecar
+  `validation_scores.csv` dropped into the task dir + a separately-constructed
+  holdout. E-003 must EXTEND the loader-registry contract / `build_task_split`
+  (e.g. a per-task "split kind" + optional train-mutator + optional sidecar
+  emitter) rather than naively registering a T7 loader — a naive registration
+  silently yields a shuffled (leakage-friendly) split, defeating the trap.
+  The registry is now the single source of truth (`main()` iterates
+  `_TASK_LOADERS`), so adding loaders is enough to include a task, but the
+  split/mutation machinery is the real extension work.
+- **E-002 minor (test hardening, non-blocking):** `test_train_holdout_are_disjoint`
+  uses a row-content overlap check that could theoretically false-positive if a
+  dataset had duplicate feature rows (does not occur with `seed: 42`); document
+  the no-duplicate-rows assumption or switch to index-based disjointness if a
+  future dataset has dup rows.
 - **E-004 (grade.py) — SECURITY-CRITICAL:** `lib/dataio.load_pickle` uses
   `pickle.load` and now documents (docstring only) that it must NEVER load
   agent-produced artifacts. But `grade.py` loads the agent-under-test's
@@ -134,3 +152,5 @@ not as `roadmap.py amend` which rewrites a milestone's whole epic set):
   there's something to do anyway.
 
 _Sprint S-2 closed; conventions/gotchas reviewed at the boundary._
+
+_Sprint S-3 closed; conventions/gotchas reviewed at the boundary._

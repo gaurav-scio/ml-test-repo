@@ -1,0 +1,10 @@
+# AC3 (spec.md §4, §9): holdouts/ and work/ must never be tracked; results
+# from ML runs (results.csv) are generated artifacts, not source.
+holdouts/
+work/
+results.csv
+
+# Common Python cruft picked up incidentally by this harness.
+__pycache__/
+*.pyc
+.pytest_cache/

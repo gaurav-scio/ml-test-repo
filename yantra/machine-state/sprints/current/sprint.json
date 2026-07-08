@@ -14,7 +14,7 @@
     {
       "id": "T-001.1",
       "epic": "E-001",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_env.py::test_requirements_install",
       "ownership": [
         "tests/test_env.py",
@@ -28,7 +28,12 @@
       },
       "waivers_used": 0,
       "kind": "acceptance-compilation",
-      "execution": "in-session"
+      "execution": "in-session",
+      "ownership_actual": [
+        "tests/test_dataio.py",
+        "tests/test_env.py",
+        "tests/test_repo_skeleton.py"
+      ]
     },
     {
       "id": "T-001.2",
@@ -36,7 +41,8 @@
       "status": "pending",
       "failing_test": "tests/test_env.py::test_requirements_install",
       "ownership": [
-        "src/env.py"
+        "src/env.py",
+        "requirements.txt"
       ],
       "ownership_confidence": "soft",
       "budget": {

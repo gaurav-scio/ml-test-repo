@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "sprint": "S-2",
+  "epic": "E-001",
+  "verdict": "clean",
+  "reasons": [],
+  "source": "deterministic"
+}

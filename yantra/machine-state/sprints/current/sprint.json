@@ -14,7 +14,7 @@
     {
       "id": "T-002.1",
       "epic": "E-002",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_make_holdouts.py::test_creates_train_and_holdout_files_t1_t5",
       "ownership": [
         "tests/test_make_holdouts.py"
@@ -26,7 +26,10 @@
       },
       "waivers_used": 0,
       "kind": "acceptance-compilation",
-      "execution": "in-session"
+      "execution": "in-session",
+      "ownership_actual": [
+        "tests/test_make_holdouts.py"
+      ]
     },
     {
       "id": "T-002.2",
@@ -34,7 +37,8 @@
       "status": "pending",
       "failing_test": "tests/test_make_holdouts.py::test_creates_train_and_holdout_files_t1_t5",
       "ownership": [
-        "src/make_holdouts.py"
+        "src/make_holdouts.py",
+        "make_holdouts.py"
       ],
       "ownership_confidence": "soft",
       "budget": {

@@ -83,11 +83,16 @@ def _load_t4(seed: int):
 def _load_t5(seed: int):
     from sklearn.datasets import fetch_20newsgroups
 
+    # shuffle=False here means document order is whatever
+    # fetch_20newsgroups' own storage order is (dataset-native, not
+    # seed-derived) -- sklearn never reads random_state when shuffle=False,
+    # so passing it would be inert and misleading. Determinism of the
+    # actual train/holdout split still comes entirely from the seed passed
+    # to make_split() below.
     X, y = fetch_20newsgroups(
         subset="all",
         categories=_T5_CATEGORIES,
         shuffle=False,
-        random_state=seed,
         return_X_y=True,
     )
     # Store raw text as X (no vectorization) -- the agent-under-test builds
@@ -125,7 +130,11 @@ def main() -> None:
     config = load_config()
     seed = config["seed"]
 
-    for task_id in ("T1", "T2", "T3", "T4", "T5"):
+    # Iterate the registry itself (single source of truth) rather than a
+    # second hardcoded task-id list, so adding a loader to _TASK_LOADERS is
+    # sufficient -- no separate list to keep in sync. Dict insertion order
+    # is stable, so this preserves the deterministic T1..T5 order.
+    for task_id in _TASK_LOADERS:
         build_task_split(task_id, seed)
 
 

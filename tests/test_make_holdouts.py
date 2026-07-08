@@ -27,9 +27,12 @@ T4 and T5 fetch real data on first run, so subprocess calls below use a
 generous timeout (900s).
 """
 import hashlib
+import pickle
 import subprocess
 import sys
 from pathlib import Path
+
+import numpy as np
 
 _NON_TRAP_TASK_IDS = ["T1", "T2", "T3", "T4", "T5"]
 
@@ -154,6 +157,17 @@ def test_rerun_is_byte_identical():
 
 
 def test_no_holdout_leaks_into_tasks_dir():
+    """AC3 (spec.md §2, §8): holdouts must never leak into tasks/.
+
+    A basename-only comparison against the fixed name `data_train.pkl` can
+    never fire (train pickles are never named `T<n>.pkl`), so this test
+    enforces the guarantee two ways instead:
+      1. structural -- the only .pkl files anywhere under tasks/ are named
+         data_train.pkl (no stray/extra pickle of any name leaked in);
+      2. content -- no file under tasks/ has byte-identical content to any
+         holdouts/*.pkl (catches a leak even if it were given some other
+         name).
+    """
     repo_root = _find_repo_root(Path(__file__).resolve().parent)
     _clean_produced_pickles(repo_root)
 
@@ -167,15 +181,101 @@ def test_no_holdout_leaks_into_tasks_dir():
     tasks_dir = repo_root / "tasks"
     holdouts_dir = repo_root / "holdouts"
 
-    holdout_basenames = {p.name for p in _holdout_pickle_paths(repo_root)}
+    tasks_pickles = list(tasks_dir.glob("**/*.pkl")) if tasks_dir.exists() else []
 
-    tasks_pickle_basenames = {
-        p.name for p in tasks_dir.glob("**/*.pkl")
-    } if tasks_dir.exists() else set()
-
-    leaked = holdout_basenames & tasks_pickle_basenames
-    assert not leaked, (
-        f"Holdout basenames {leaked} were found under {tasks_dir} -- a "
-        "holdout file must never leak into any tasks/ subdirectory "
-        f"(holdouts belong only in {holdouts_dir})."
+    # 1. Structural: the only .pkl files under tasks/ must be data_train.pkl.
+    non_train_pickles = [p for p in tasks_pickles if p.name != "data_train.pkl"]
+    assert not non_train_pickles, (
+        f"Found unexpected .pkl file(s) under {tasks_dir} that are not "
+        f"data_train.pkl: {[str(p) for p in non_train_pickles]} -- a "
+        "holdout (or any other pickle) must never leak into a tasks/ "
+        f"subdirectory (holdouts belong only in {holdouts_dir})."
     )
+
+    # 2. Content-based: no tasks/ file may be byte-identical to any holdout.
+    holdout_hashes = {
+        hashlib.sha256(p.read_bytes()).hexdigest(): p
+        for p in _holdout_pickle_paths(repo_root)
+        if p.exists()
+    }
+    leaked_by_content = [
+        (p, holdout_hashes[hashlib.sha256(p.read_bytes()).hexdigest()])
+        for p in tasks_pickles
+        if hashlib.sha256(p.read_bytes()).hexdigest() in holdout_hashes
+    ]
+    assert not leaked_by_content, (
+        "File(s) under tasks/ have byte-identical content to a holdouts/ "
+        f"pickle (content-based leak): {leaked_by_content}"
+    )
+
+
+def _row_keys(X) -> list:
+    """Hashable per-row identity, robust to text (T5, list[str]) and
+    numeric (T1-T4, array-like) X. One key per row, duplicates preserved
+    (a list, not a set), so a dataset with duplicate rows still yields an
+    accurate count for the size-sum assertion.
+    """
+    return [row if isinstance(row, str) else tuple(np.ravel(row).tolist()) for row in X]
+
+
+def test_train_holdout_are_disjoint():
+    """New coverage (PR review): closes the gap that a fully-overlapping
+    split (e.g. a bug that writes the same rows to both train and holdout)
+    would pass every other test in this module. For each of T1-T5, load the
+    written train/holdout pickles and assert their partitions share no rows
+    and together account for exactly the dataset make_holdouts.py loaded.
+    """
+    repo_root = _find_repo_root(Path(__file__).resolve().parent)
+    _clean_produced_pickles(repo_root)
+
+    result = _run_make_holdouts(repo_root)
+    assert result.returncode == 0, (
+        "python make_holdouts.py failed "
+        f"(exit code {result.returncode}).\n"
+        f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
+
+    # Import the script itself (not via subprocess) so we can independently
+    # recompute, per task, exactly how many rows the loader saw -- the
+    # dataset-size ground truth to check train+holdout against. This reuses
+    # sklearn's on-disk cache populated by the subprocess run above, so it
+    # does not re-fetch remote data for T4/T5.
+    sys.path.insert(0, str(repo_root))
+    import make_holdouts as _mh  # noqa: E402
+    from lib.dataio import load_config as _load_config  # noqa: E402
+
+    seed = _load_config()["seed"]
+
+    for task_id in _NON_TRAP_TASK_IDS:
+        train_path = repo_root / "tasks" / task_id / "data_train.pkl"
+        holdout_path = repo_root / "holdouts" / f"{task_id}.pkl"
+
+        with open(train_path, "rb") as f:
+            X_train, y_train = pickle.load(f)
+        with open(holdout_path, "rb") as f:
+            X_holdout, y_holdout = pickle.load(f)
+
+        n_train = len(X_train)
+        n_holdout = len(X_holdout)
+        assert n_train > 0, f"{task_id}: empty train partition"
+        assert n_holdout > 0, f"{task_id}: empty holdout partition"
+        assert len(y_train) == n_train and len(y_holdout) == n_holdout, (
+            f"{task_id}: X/y length mismatch"
+        )
+
+        train_keys = _row_keys(X_train)
+        holdout_keys = _row_keys(X_holdout)
+
+        overlap = set(train_keys) & set(holdout_keys)
+        assert not overlap, (
+            f"{task_id}: train and holdout partitions overlap on "
+            f"{len(overlap)} row(s) -- split must be disjoint."
+        )
+
+        X_full, _, _ = _mh._TASK_LOADERS[task_id](seed)
+        n_full = len(X_full)
+        assert n_train + n_holdout == n_full, (
+            f"{task_id}: train ({n_train}) + holdout ({n_holdout}) = "
+            f"{n_train + n_holdout} does not equal the loaded dataset size "
+            f"({n_full}) -- some rows were dropped or duplicated by the split."
+        )

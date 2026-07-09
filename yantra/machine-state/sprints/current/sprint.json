@@ -34,7 +34,7 @@
     {
       "id": "T-004.2",
       "epic": "E-004",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_grade.py::test_all_graders_run_standalone_and_print_valid_json",
       "ownership": [
         "src/grade.py",
@@ -46,7 +46,10 @@
         "tasks/T6/grade.py",
         "tasks/T7/grade.py",
         "tasks/T8/grade.py",
-        "lib/grading.py"
+        "lib/grading.py",
+        "lib/leakcheck.py",
+        "tests/test_grade.py",
+        "tests/test_leakcheck.py"
       ],
       "ownership_confidence": "soft",
       "budget": {
@@ -60,6 +63,17 @@
         "AC1",
         "AC2",
         "AC3"
+      ],
+      "ownership_actual": [
+        "lib/grading.py",
+        "tasks/T1/grade.py",
+        "tasks/T2/grade.py",
+        "tasks/T3/grade.py",
+        "tasks/T4/grade.py",
+        "tasks/T5/grade.py",
+        "tasks/T6/grade.py",
+        "tasks/T7/grade.py",
+        "tasks/T8/grade.py"
       ]
     }
   ],

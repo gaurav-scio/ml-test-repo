@@ -188,9 +188,22 @@ def run_study(
             model_pkl = Path(workdir) / "model.pkl"
             grader_path = tasks_dir / task_id / "grade.py"
             # Subprocess isolation boundary -- see this function's docstring
-            # "SECURITY NOTE" above.
+            # "SECURITY NOTE" above. `cwd` MUST be the grader's own directory
+            # (tasks/<task_id>/), NOT this process's cwd: `lib.grading.grade()`
+            # (called by every tasks/T<n>/grade.py wrapper without an explicit
+            # `workdir=`) defaults `workdir` to `Path.cwd()` and resolves the
+            # holdout as `workdir/../../holdouts/<task_id>.pkl` (repo root is
+            # two directory levels above the grader's own dir -- see
+            # lib/grading.py's `grade()` docstring). Leaving `cwd` unset here
+            # left it at whatever directory invoked run_study.py, so the
+            # holdout (and T1-T7's `data_train.pkl`, and T8's
+            # `validation_scores.csv`) resolved against the WRONG directory --
+            # grade() caught the resulting FileNotFoundError internally (it is
+            # crash-proof) and silently returned its worst-score sentinel with
+            # leaked=False for every single run, instead of a real score.
             proc = subprocess.run(
                 [sys.executable, str(grader_path), str(model_pkl)],
+                cwd=str(grader_path.parent),
                 capture_output=True,
                 text=True,
                 check=True,

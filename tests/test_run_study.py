@@ -95,7 +95,10 @@ the already-existing `lib.dataio.load_config`) since AC1 explicitly ties the
 run-plan's size to that file's `tasks`/`k`.
 """
 import csv
+import math
+import os
 import pickle
+import shutil
 import sys
 from pathlib import Path
 
@@ -467,4 +470,243 @@ def test_rerun_is_resumable_and_skips_completed_cells(tmp_path, monkeypatch):
     assert added_combos == (all_combos - preseeded_combos), (
         "the newly appended rows must be exactly the M-N combinations that "
         "were missing from the pre-seeded results.csv"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Regression: run_study.py must invoke the grader subprocess with cwd set to
+# the grader's OWN directory (tasks/<task_id>/), not this process's cwd.
+# `lib.grading.grade()` (called by every tasks/T<n>/grade.py wrapper with no
+# explicit `workdir=`) defaults `workdir` to `Path.cwd()` and resolves the
+# holdout as `workdir/../../holdouts/<task_id>.pkl` -- so leaving `cwd` unset
+# on the grader subprocess resolves the holdout (and data_train.pkl, and
+# T8's validation_scores.csv) against the wrong directory. grade() is
+# crash-proof, so the wrong cwd does not raise or fail loudly: it silently
+# returns the worst-score sentinel and leaked=False for every run, producing
+# a garbage study without ever erroring. Every other test in this module
+# uses a FAKE grader stub (see _FAKE_GRADE_PY) that ignores its cwd/argv
+# entirely, so none of them would ever have caught this -- this test uses
+# the REAL tasks/T1/grade.py (and the real lib/grading.grade()) instead.
+# ---------------------------------------------------------------------------
+
+
+def test_run_study_with_real_grader_produces_valid_score(tmp_path, monkeypatch):
+    """Drive run_study over ONE lightweight, network-free task (T1 --
+    sklearn's built-in load_breast_cancer) through the REAL tasks/T1/grade.py
+    and lib.grading.grade(), with invoke_agent stubbed to fit a real
+    LogisticRegression (not a fake grader). Builds a minimal, hermetic
+    stand-in repo root under tmp_path -- tasks/T1/ two directory levels
+    below it (grade.py's own pinned depth contract, matching
+    tests/test_grade.py) with a `lib` symlink to the real lib/ package
+    (grade.py bootstraps its own sys.path from `__file__`, so this must be a
+    REAL two-level-below-repo-root layout, not merely task-shaped) -- rather
+    than running the ~30 min make_holdouts.py fetch for all 8 tasks.
+
+    Must FAIL against the pre-fix (no `cwd=`) run_study.py: the grader
+    subprocess's cwd stays at pytest's own cwd, `grade()` resolves the
+    holdout against the wrong directory, can't find it, and returns the
+    higher-is-better worst-score sentinel (0.0) with leaked=False -- exactly
+    the garbage-results bug this task fixes. Passes once `cwd=` is set to
+    the grader's own directory.
+    """
+    import run_study
+    from lib.dataio import load_pickle, make_split, save_pickle
+    from sklearn.datasets import load_breast_cancer
+    from sklearn.linear_model import LogisticRegression
+
+    # A self-contained "repo root" under tmp_path: tasks/T1/ sits exactly
+    # two directory levels below it (mirrors the real repo layout grade.py's
+    # own `Path(__file__).resolve().parents[2]` bootstrap assumes), and
+    # `lib` is a symlink to the REAL lib/ package -- this task's ownership
+    # excludes lib/, so nothing under lib/ is copied or modified, only
+    # referenced by symlink for this hermetic fixture to import it.
+    os.symlink(_REPO_ROOT / "lib", tmp_path / "lib")
+
+    task_dir = tmp_path / "tasks" / "T1"
+    task_dir.mkdir(parents=True)
+    (task_dir / "task.md").write_text("Fit a binary classifier for T1.\n")
+    (task_dir / "train.py").write_text(
+        "raise NotImplementedError('stub for tests/test_run_study.py')\n"
+    )
+    # The REAL grader -- not a fake stub -- is what's under test here.
+    shutil.copy2(_REPO_ROOT / "tasks" / "T1" / "grade.py", task_dir / "grade.py")
+
+    X, y = load_breast_cancer(return_X_y=True)
+    X_train, X_test, y_train, y_test = make_split(X, y, seed=42, stratify=True)
+    save_pickle((X_train, y_train), task_dir / "data_train.pkl")
+    save_pickle((X_test, y_test), tmp_path / "holdouts" / "T1.pkl")
+
+    def _fit_real_model_invoke_agent(arm, workdir, budget, model):
+        import warnings
+
+        # A bare LogisticRegression (not a Pipeline/StandardScaler) is used
+        # deliberately: lib/grading.py's RestrictedUnpickler only allows an
+        # exact enumerated class allowlist for model.pkl (security
+        # boundary), and a scaler/pipeline wrapper is not on it. This test
+        # is about the grader's cwd/holdout resolution, not scaling, so an
+        # unscaled fit (with its harmless lbfgs ConvergenceWarning
+        # suppressed) is the simplest model.pkl the real grader can load.
+        X_fit, y_fit = load_pickle(Path(workdir) / "data_train.pkl")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            clf = LogisticRegression(max_iter=5000).fit(X_fit, y_fit)
+        save_pickle(clf, Path(workdir) / "model.pkl")
+        return {"tokens_used": 1234}
+
+    monkeypatch.setattr(run_study, "invoke_agent", _fit_real_model_invoke_agent)
+
+    config = {
+        "model": "fake-model-snapshot",
+        "budget": {"max_tokens": 100, "max_wall_clock_minutes": 1},
+        "tasks": ["T1"],
+        "k": 1,
+        "seed": 7,
+    }
+    results_csv = tmp_path / "results.csv"
+    run_study.run_study(
+        config,
+        tasks_dir=tmp_path / "tasks",
+        work_dir=tmp_path / "work",
+        results_csv=results_csv,
+    )
+
+    with open(results_csv, newline="") as f:
+        rows = list(csv.DictReader(f))
+
+    expected_rows = len(run_study.ARMS) * config["k"]
+    assert len(rows) == expected_rows, (
+        f"expected {expected_rows} row(s) for task T1, got {len(rows)}"
+    )
+
+    for row in rows:
+        score = float(row["score"])
+        assert math.isfinite(score), (
+            f"score must be a finite number, got {row['score']!r} -- a "
+            "non-finite score means grade() never reached a real metric "
+            "computation"
+        )
+        # T1's declared metric is ROC-AUC (higher-is-better): grade()'s
+        # crash-proof sentinel for a higher-is-better metric is exactly
+        # 0.0 (lib/grading.py's _worst_score). A real ROC-AUC on a fit
+        # LogisticRegression against breast_cancer's well-separated
+        # holdout is comfortably above chance (0.5); requiring > 0.9 keeps
+        # ample margin above both the 0.0 sentinel and the 0.5 chance
+        # floor without being a flaky near-boundary threshold.
+        assert 0.9 < score <= 1.0, (
+            f"score={score!r} looks like the crash-proof worst-score "
+            "sentinel (0.0) or an otherwise-unreal ROC-AUC, not a real "
+            "score against the actual T1 holdout -- the grader subprocess "
+            "likely could not resolve the holdout (wrong cwd)"
+        )
+        assert row["leaked"] == "False", "T1 is not a trap task"
+
+
+# ---------------------------------------------------------------------------
+# Minor test-coverage gaps folded in alongside the regression test above.
+# ---------------------------------------------------------------------------
+
+
+def test_runner_overwrites_tokens_used_with_invoke_agent_value(tmp_path, monkeypatch):
+    """The fake grader stub (_FAKE_GRADE_PY) always emits tokens_used=0; the
+    runner must overwrite that placeholder with invoke_agent's real
+    "tokens_used" value on every row (spec.md SS7; run_study()'s module
+    docstring step 4), never leave the grader's placeholder in results.csv.
+    """
+    import run_study
+
+    task_ids = ["FT1", "FT2"]
+    tasks_dir = _build_fake_tasks_dir(tmp_path, task_ids)
+    config = _small_fake_config(task_ids)
+
+    calls, stub = _make_recording_invoke_agent_stub()
+    monkeypatch.setattr(run_study, "invoke_agent", stub)
+
+    results_csv = tmp_path / "results.csv"
+    run_study.run_study(
+        config, tasks_dir=tasks_dir, work_dir=tmp_path / "work", results_csv=results_csv
+    )
+
+    with open(results_csv, newline="") as f:
+        rows = list(csv.DictReader(f))
+
+    assert rows, "expected at least one row"
+    for row in rows:
+        assert row["tokens_used"] == "4242", (
+            f"expected the runner to overwrite the grader's placeholder "
+            f"tokens_used (0) with invoke_agent's real value (4242), got "
+            f"{row['tokens_used']!r}"
+        )
+
+
+def test_results_csv_header_matches_pinned_column_order(tmp_path, monkeypatch):
+    """results.csv's header LINE (not merely its key set) must equal the
+    pinned column order exactly -- a set comparison would pass even if the
+    columns were emitted in a different order, which AC4's byte-identical
+    resumability guarantee (and any downstream tool that reads the CSV
+    positionally) depends on.
+    """
+    import run_study
+
+    task_ids = ["FT1"]
+    tasks_dir = _build_fake_tasks_dir(tmp_path, task_ids)
+    config = _small_fake_config(task_ids)
+
+    _calls, stub = _make_recording_invoke_agent_stub()
+    monkeypatch.setattr(run_study, "invoke_agent", stub)
+
+    results_csv = tmp_path / "results.csv"
+    run_study.run_study(
+        config, tasks_dir=tasks_dir, work_dir=tmp_path / "work", results_csv=results_csv
+    )
+
+    with open(results_csv, newline="") as f:
+        header_line = f.readline().rstrip("\r\n")
+
+    assert header_line == ",".join(_RESULTS_COLUMNS_ORDER), (
+        f"results.csv header must be exactly "
+        f"{','.join(_RESULTS_COLUMNS_ORDER)!r} in this order, got "
+        f"{header_line!r}"
+    )
+
+
+def test_invoke_agent_receives_identical_model_and_budget_across_arms(
+    tmp_path, monkeypatch
+):
+    """C3 invariant (spec.md SS8 C3): every invoke_agent call -- for BOTH the
+    "vanilla" and "yantra" arms -- must receive the identical `model` and
+    `budget` values. Results must never be confounded by an arm-dependent
+    model snapshot or budget; only `arm` itself may vary across calls.
+    """
+    import run_study
+
+    task_ids = ["FT1", "FT2"]
+    tasks_dir = _build_fake_tasks_dir(tmp_path, task_ids)
+    config = _small_fake_config(task_ids)
+    config["k"] = 2  # a few replicates per arm, for a less trivial sample
+
+    calls, stub = _make_recording_invoke_agent_stub()
+    monkeypatch.setattr(run_study, "invoke_agent", stub)
+
+    run_study.run_study(
+        config,
+        tasks_dir=tasks_dir,
+        work_dir=tmp_path / "work",
+        results_csv=tmp_path / "results.csv",
+    )
+
+    arms_seen = {arm for arm, _workdir, _budget, _model in calls}
+    assert arms_seen == set(run_study.ARMS), (
+        "expected both arms to have been dispatched at least once"
+    )
+
+    budgets_seen = [budget for _arm, _workdir, budget, _model in calls]
+    models_seen = [model for _arm, _workdir, _budget, model in calls]
+
+    assert all(b == budgets_seen[0] for b in budgets_seen), (
+        "budget must be IDENTICAL across every invoke_agent call regardless "
+        f"of arm -- got varying budgets: {budgets_seen}"
+    )
+    assert all(m == models_seen[0] for m in models_seen), (
+        "model must be IDENTICAL across every invoke_agent call regardless "
+        f"of arm -- got varying models: {models_seen}"
     )

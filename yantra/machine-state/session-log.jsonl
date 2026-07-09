@@ -1081,3 +1081,13 @@
 {"schema_version":1,"ts":"2026-07-09T12:31:34Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
 {"schema_version":1,"ts":"2026-07-09T12:43:10Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
 {"schema_version":1,"ts":"2026-07-09T12:43:21Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T12:43:28Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T12:43:36Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T12:43:40Z","type":"gate","task_id":"T-006.2","data":{"gate_id":"tdd_task","boundary":"T-006.2","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version": 1, "ts": "2026-07-09T12:43:40Z", "type": "cost", "task_id": "T-006.2", "data": {"tokens": 115914, "input_tokens": 0, "output_tokens": 115914, "usd": 1.73871, "model": "claude-sonnet-5", "attributed": ["coder"]}}
+{"schema_version":1,"ts":"2026-07-09T12:45:14Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T12:46:33Z","type":"gate","task_id":"_gate","data":{"gate_id":"mechanical_green","boundary":"mechanical-green","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T12:46:33Z","type":"gate","task_id":"_gate","data":{"gate_id":"merge","boundary":"merge-decision","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version": 1, "ts": "2026-07-09T12:46:33Z", "type": "retro", "task_id": "_sprint", "data": {"sprint": "S-7", "trigger": "sprint-close", "long_term": ["project.md", "trace.md"]}}
+{"schema_version":1,"ts":"2026-07-09T12:46:33Z","type":"gate","task_id":"_gate","data":{"gate_id":"sprint_gate","boundary":"S-7","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T12:46:42Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}

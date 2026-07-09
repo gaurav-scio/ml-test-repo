@@ -199,7 +199,7 @@
     {
       "id": "E-006",
       "title": "run_study.py orchestration",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",

@@ -34,11 +34,12 @@
     {
       "id": "T-007.2",
       "epic": "E-007",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_analyze.py::test_prints_per_task_delta_table_sign_correct",
       "ownership": [
         "src/analyze.py",
-        "analyze.py"
+        "analyze.py",
+        "tests/test_analyze.py"
       ],
       "ownership_confidence": "soft",
       "budget": {
@@ -52,6 +53,9 @@
         "AC1",
         "AC2",
         "AC3"
+      ],
+      "ownership_actual": [
+        "analyze.py"
       ]
     }
   ],

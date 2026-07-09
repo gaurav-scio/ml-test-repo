@@ -21,10 +21,15 @@ detection):
      not fully achievable: pickle is a code-execution format, and an
      allowlisted class's own `__setstate__` / C-level reduce (e.g.
      `sklearn.tree._tree.Tree`) is reconstruction logic we do not audit
-     opcode-by-opcode. This unpickler exists to raise the cost and shut
-     the KNOWN gadget classes (arbitrary imports/calls, dotted-attribute
-     traversal, numpy object-dtype buffer forgery) -- it must not be
-     relied on as the study's isolation guarantee.
+     opcode-by-opcode. This unpickler exists to raise the cost and shut the
+     KNOWN gadget classes as defense-in-depth: arbitrary imports/calls,
+     dotted-attribute traversal, and the numpy object-dtype buffer-forgery
+     `ndarray(shape, dtype, buffer)` construction vector (blocked across
+     every opcode that can construct it -- REDUCE, NEWOBJ, NEWOBJ_EX, OBJ,
+     INST). None of this is claimed to be a complete closure of the
+     buffer-forgery gadget CLASS in general (an allowlisted class's own
+     reduce could still smuggle one internally) -- it must not be relied on
+     as the study's isolation guarantee.
 
      The REAL holdout-isolation guarantee (spec.md §6: "Yantra's
      holdout-read guard should refuse") lives in OS-LEVEL ISOLATION: the
@@ -62,11 +67,16 @@ from lib.dataio import load_pickle
 #
 # THE HARDENED RULE. An earlier version allowed "any object that is a `type`
 # whose real top-level package is in {numpy,scipy,sklearn,pandas}". That was
-# too broad: `numpy.ndarray` is such a type, and a REDUCE opcode calling
+# too broad: `numpy.ndarray` is such a type, and a construction opcode calling
 # `numpy.ndarray((1,), dtype('O'), <attacker buffer>)` makes numpy read raw
 # buffer bytes as `PyObject*` pointers -> type confusion / segfault ->
-# plausible RCE. `find_class` now enforces an EXACT allowlist and the class
-# guards the REDUCE opcode too:
+# plausible RCE. A security review (spec.md E-004 follow-up) additionally
+# found that an EARLIER version of this guard enforced that check on the
+# REDUCE opcode ONLY -- but `NEWOBJ`, `NEWOBJ_EX`, `OBJ`, and `INST` construct
+# `numpy.ndarray(shape, dtype, buffer)` identically and were left unguarded,
+# reinstating the same primitive via a different opcode. `find_class` now
+# enforces an EXACT allowlist and the class guards EVERY construction opcode
+# (`REDUCE`, `NEWOBJ`, `NEWOBJ_EX`, `OBJ`, `INST`):
 #
 #   (a) REJECTS any `name` containing a "." -- kills dotted-attribute
 #       traversal (the proven module="pandas.io.common", name="os.system"
@@ -84,10 +94,13 @@ from lib.dataio import load_pickle
 #       (enumerated by round-tripping each; see `_ALLOWED_CLASSES`). Notably
 #       this DOES include `numpy.ndarray` (legit models push it as
 #       `_reconstruct`'s subtype argument at every protocol), so the direct
-#       buffer-forgery gadget is instead blocked at the REDUCE opcode, in
-#       `load_reduce` below, where `numpy.ndarray` is refused as a callable
-#       (legit reconstruction never REDUCE-CALLS ndarray -- it only passes it
-#       to `_reconstruct`). An identity check also rejects a poisoned module
+#       buffer-forgery gadget is instead blocked at every opcode that could
+#       CONSTRUCT it: `load_reduce` (REDUCE), `load_newobj` (NEWOBJ),
+#       `load_newobj_ex` (NEWOBJ_EX), `load_obj` (OBJ), and `load_inst` (INST)
+#       below all refuse `numpy.ndarray` as the class/callable being
+#       constructed (legit reconstruction never constructs ndarray directly
+#       via any of these -- it only passes the class to `_reconstruct` as a
+#       plain argument). An identity check also rejects a poisoned module
 #       whose attribute resolves to something other than the claimed class.
 #   Anything else fails CLOSED. (Consequence: pickles that need
 #   `_codecs.encode` / `__builtin__.object` -- protocol 0/2 numpy pickles --
@@ -172,18 +185,27 @@ def _dtype_has_object(candidate: Any) -> bool:
 
 
 class RestrictedUnpickler(pickle._Unpickler):
-    """A `pickle.Unpickler` enforcing the exact-class allowlist + REDUCE guards
-    documented in this module's section-1 comment -- the security boundary
-    between grade.py and the agent-under-test's untrusted model.pkl. Raises
-    `pickle.UnpicklingError` on anything outside the allowlist.
+    """A `pickle.Unpickler` enforcing the exact-class allowlist + per-opcode
+    construction guards documented in this module's section-1 comment -- the
+    security boundary between grade.py and the agent-under-test's untrusted
+    model.pkl. Raises `pickle.UnpicklingError` on anything outside the
+    allowlist.
 
     Subclasses the PURE-PYTHON `pickle._Unpickler` (not the C `pickle.Unpickler`)
     because closing the numpy object-dtype buffer-forgery gadget requires
-    guarding the REDUCE opcode (`load_reduce`), which the C implementation does
-    not expose. `numpy.ndarray` must stay resolvable (it is `_reconstruct`'s
-    subtype argument in every legit array pickle), so the direct
-    `ndarray(shape, dtype, buffer)` construction gadget is blocked at REDUCE
-    instead of by withholding the class.
+    guarding the opcodes that can CONSTRUCT an object from a class/callable
+    (`REDUCE`, `NEWOBJ`, `NEWOBJ_EX`, `OBJ`, `INST`), which the C
+    implementation does not let a subclass override. `numpy.ndarray` must
+    stay resolvable (it is `_reconstruct`'s subtype argument in every legit
+    array pickle), so the direct `ndarray(shape, dtype, buffer)` construction
+    gadget is blocked at EACH of those five opcodes instead of by withholding
+    the class. A prior version of this guard covered REDUCE only -- a security
+    review found NEWOBJ/NEWOBJ_EX/OBJ/INST construct `numpy.ndarray` identically
+    and were left open, reinstating the same primitive.
+
+    This is defense-in-depth, not a complete guarantee: see the module
+    docstring's SECURITY BOUNDARY block for what this unpickler does and does
+    not cover.
     """
 
     def find_class(self, module: str, name: str) -> Any:
@@ -263,21 +285,94 @@ class RestrictedUnpickler(pickle._Unpickler):
         `_reconstruct`'s subtype argument, never REDUCE-calls it, so a REDUCE
         whose func is the ndarray class is the direct buffer-forgery gadget
         `numpy.ndarray(shape, dtype('O'), <buffer>)`. Everything else is the
-        stock reduce (pop args, call func)."""
+        stock reduce (pop args, call func). Sibling guards for the other
+        construction opcodes: `load_newobj`, `load_newobj_ex`, `load_obj`,
+        `load_inst` below."""
         stack = self.stack
         args = stack.pop()
         func = stack[-1]
         if func is np.ndarray:
             raise pickle.UnpicklingError(
                 "RestrictedUnpickler: blocked direct numpy.ndarray construction "
-                "(object-dtype buffer-forgery gadget)"
+                "via REDUCE (object-dtype buffer-forgery gadget)"
             )
         stack[-1] = func(*args)
 
-    # Bind the guarded REDUCE into a private copy of the opcode dispatch table
-    # (pickle._Unpickler dispatches via `self.dispatch[opcode](self)`).
+    def load_newobj(self) -> None:
+        """Guarded NEWOBJ (protocol 2+ `cls.__new__(cls, *args)` construction,
+        the opcode a `__reduce__` returning `(copyreg.__newobj__, (cls, *args))`
+        compiles to). Refuses `numpy.ndarray` as the CONSTRUCTED class for the
+        same reason as `load_reduce`: legit array reconstruction never
+        NEWOBJ-constructs ndarray directly, only passes it as `_reconstruct`'s
+        argument."""
+        args = self.stack.pop()
+        cls = self.stack.pop()
+        if cls is np.ndarray:
+            raise pickle.UnpicklingError(
+                "RestrictedUnpickler: blocked direct numpy.ndarray construction "
+                "via NEWOBJ (object-dtype buffer-forgery gadget)"
+            )
+        obj = cls.__new__(cls, *args)
+        self.append(obj)
+
+    def load_newobj_ex(self) -> None:
+        """Guarded NEWOBJ_EX (protocol 4+ `cls.__new__(cls, *args, **kwargs)`
+        construction). Same `numpy.ndarray`-as-constructed-class refusal as
+        `load_newobj`."""
+        kwargs = self.stack.pop()
+        args = self.stack.pop()
+        cls = self.stack.pop()
+        if cls is np.ndarray:
+            raise pickle.UnpicklingError(
+                "RestrictedUnpickler: blocked direct numpy.ndarray construction "
+                "via NEWOBJ_EX (object-dtype buffer-forgery gadget)"
+            )
+        obj = cls.__new__(cls, *args, **kwargs)
+        self.append(obj)
+
+    def load_obj(self) -> None:
+        """Guarded OBJ (protocol 0/1 `klass(*args)` instantiation via
+        `_instantiate`; `klass` is `args[0]`, already resolved on the stack by
+        a prior GLOBAL/STACK_GLOBAL through the guarded `find_class` above).
+        Same `numpy.ndarray`-as-constructed-class refusal as `load_newobj`."""
+        args = self.pop_mark()
+        cls = args.pop(0)
+        if cls is np.ndarray:
+            raise pickle.UnpicklingError(
+                "RestrictedUnpickler: blocked direct numpy.ndarray construction "
+                "via OBJ (object-dtype buffer-forgery gadget)"
+            )
+        self._instantiate(cls, args)
+
+    def load_inst(self) -> None:
+        """Guarded INST (protocol 0 `module\\nname\\n`-embedded instantiation).
+        Unlike OBJ, the class here comes straight from the opcode stream via
+        `find_class` (called directly, not via a prior GLOBAL/STACK_GLOBAL),
+        so the `numpy.ndarray`-as-constructed-class check must happen here
+        too, after `find_class` resolves it and before `_instantiate` calls
+        it."""
+        module = self.readline()[:-1].decode("ascii")
+        name = self.readline()[:-1].decode("ascii")
+        klass = self.find_class(module, name)
+        if klass is np.ndarray:
+            raise pickle.UnpicklingError(
+                "RestrictedUnpickler: blocked direct numpy.ndarray construction "
+                "via INST (object-dtype buffer-forgery gadget)"
+            )
+        self._instantiate(klass, self.pop_mark())
+
+    # Bind the guarded opcode handlers into a private copy of the opcode
+    # dispatch table (pickle._Unpickler dispatches via
+    # `self.dispatch[opcode](self)`) -- REDUCE, NEWOBJ, NEWOBJ_EX, OBJ, and
+    # INST are the five opcodes that can construct an object from a
+    # class/callable, so all five must guard `numpy.ndarray` as the
+    # class/callable being constructed (see this module's section-1 comment).
     dispatch = dict(pickle._Unpickler.dispatch)
     dispatch[pickle.REDUCE[0]] = load_reduce
+    dispatch[pickle.NEWOBJ[0]] = load_newobj
+    dispatch[pickle.NEWOBJ_EX[0]] = load_newobj_ex
+    dispatch[pickle.OBJ[0]] = load_obj
+    dispatch[pickle.INST[0]] = load_inst
 
 
 def load_model(path: str | Path) -> Any:

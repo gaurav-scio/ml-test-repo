@@ -618,6 +618,136 @@ def test_restricted_unpickler_blocks_object_dtype_forgery_gadgets():
 
 
 # ---------------------------------------------------------------------------
+# SECURITY (opcode coverage): a prior version of RestrictedUnpickler enforced
+# the numpy.ndarray-as-constructed-class refusal on the REDUCE opcode ONLY.
+# `NEWOBJ`, `NEWOBJ_EX`, `OBJ`, and `INST` construct `numpy.ndarray(shape,
+# dtype, buffer)` identically (the same object-dtype buffer-forgery
+# primitive) and were left unguarded -- these hand-assemble minimal pickle
+# opcode streams that reach the gadget via each of those opcodes (none of
+# which `pickle.dumps` of a plain Python `__reduce__` can produce for a
+# non-ndarray-instance object -- the C pickler's own NEWOBJ/OBJ sanity check
+# refuses a mismatched class -- so the streams are built directly from
+# `pickle` opcode constants, the same technique `_stack_global_pickle`
+# above already uses for STACK_GLOBAL).
+# ---------------------------------------------------------------------------
+
+
+def _short_binunicode(s: str) -> bytes:
+    b = s.encode("utf-8")
+    assert len(b) < 256
+    return pickle.SHORT_BINUNICODE + bytes([len(b)]) + b
+
+
+def _short_binbytes(b: bytes) -> bytes:
+    assert len(b) < 256
+    return pickle.SHORT_BINBYTES + bytes([len(b)]) + b
+
+
+def _stack_global_bytes(module: str, name: str) -> bytes:
+    return _short_binunicode(module) + _short_binunicode(name) + pickle.STACK_GLOBAL
+
+
+def _dtype_reduce_bytes(name: str) -> bytes:
+    """Bytes that resolve `numpy.dtype` and REDUCE-call it with `name` --
+    builds a real dtype instance via a class that is NOT `numpy.ndarray`, so
+    it round-trips through RestrictedUnpickler untouched (only `ndarray`
+    itself is refused as a constructed class)."""
+    return (
+        _stack_global_bytes("numpy", "dtype")
+        + _short_binunicode(name)
+        + pickle.TUPLE1
+        + pickle.REDUCE
+    )
+
+
+def _ndarray_ctor_args_bytes() -> bytes:
+    """Bytes pushing `(1,)`, `dtype('float64')`, and an 8-byte buffer onto
+    the stack (in that order) -- the exact `numpy.ndarray(shape, dtype,
+    buffer)` argument shape of the buffer-forgery gadget. Each gadget builder
+    below packs/consumes these three pushed values differently per opcode."""
+    return (
+        pickle.BININT1 + bytes([1]) + pickle.TUPLE1  # shape = (1,)
+        + _dtype_reduce_bytes("float64")  # dtype('float64')
+        + _short_binbytes(b"\x00" * 8)  # 8-byte attacker buffer
+    )
+
+
+def _newobj_ndarray_gadget() -> bytes:
+    """NEWOBJ: `numpy.ndarray.__new__(numpy.ndarray, (1,), dtype('float64'),
+    <buffer>)` -- the protocol 2+ opcode a `__reduce__` returning
+    `(copyreg.__newobj__, (cls, *args))` compiles to."""
+    body = (
+        _stack_global_bytes("numpy", "ndarray")  # cls
+        + _ndarray_ctor_args_bytes()
+        + pickle.TUPLE3  # args tuple: (shape, dtype, buffer)
+        + pickle.NEWOBJ
+        + pickle.STOP
+    )
+    return pickle.PROTO + bytes([4]) + body
+
+
+def _newobj_ex_ndarray_gadget() -> bytes:
+    """NEWOBJ_EX: same primitive via the protocol 4+ keyword-argument
+    variant (`cls.__new__(cls, *args, **kwargs)`)."""
+    body = (
+        _stack_global_bytes("numpy", "ndarray")  # cls
+        + _ndarray_ctor_args_bytes()
+        + pickle.TUPLE3  # args tuple
+        + pickle.EMPTY_DICT  # kwargs = {}
+        + pickle.NEWOBJ_EX
+        + pickle.STOP
+    )
+    return pickle.PROTO + bytes([4]) + body
+
+
+def _obj_ndarray_gadget() -> bytes:
+    """OBJ: same primitive via the protocol 0/1 `klass(*args)` instantiation
+    opcode (`_instantiate`), where `klass` is `args[0]` -- already resolved
+    on the stack by a prior GLOBAL/STACK_GLOBAL through `find_class`."""
+    body = (
+        pickle.MARK
+        + _stack_global_bytes("numpy", "ndarray")  # cls (args[0])
+        + _ndarray_ctor_args_bytes()  # shape, dtype, buffer as separate args
+        + pickle.OBJ
+        + pickle.STOP
+    )
+    return pickle.PROTO + bytes([4]) + body
+
+
+def _inst_ndarray_gadget() -> bytes:
+    """INST: same primitive via the protocol 0 `module\\nname\\n`-embedded
+    instantiation opcode, where the class comes straight off the opcode
+    stream via `find_class` -- never through the stack -- so it needs its
+    own guard independent of the OBJ/NEWOBJ stack-based checks."""
+    body = (
+        pickle.MARK
+        + _ndarray_ctor_args_bytes()  # shape, dtype, buffer as separate args
+        + pickle.INST
+        + b"numpy\nndarray\n"
+        + pickle.STOP
+    )
+    return pickle.PROTO + bytes([4]) + body
+
+
+def test_restricted_unpickler_blocks_ndarray_construction_on_every_opcode():
+    """The numpy.ndarray buffer-forgery primitive must be refused no matter
+    WHICH opcode constructs it -- REDUCE (already covered by
+    `test_restricted_unpickler_blocks_object_dtype_forgery_gadgets` above),
+    and also NEWOBJ, NEWOBJ_EX, OBJ, and INST, which construct
+    `numpy.ndarray(shape, dtype, buffer)` identically and were left
+    unguarded by an earlier version of this unpickler."""
+    gadgets = {
+        "NEWOBJ": _newobj_ndarray_gadget(),
+        "NEWOBJ_EX": _newobj_ex_ndarray_gadget(),
+        "OBJ": _obj_ndarray_gadget(),
+        "INST": _inst_ndarray_gadget(),
+    }
+    for label, data in gadgets.items():
+        with pytest.raises(pickle.UnpicklingError):
+            RestrictedUnpickler(io.BytesIO(data)).load()
+
+
+# ---------------------------------------------------------------------------
 # ndarray-fit leak detection (CRITICAL 2): a model fit on a bare ndarray has
 # NO feature_names_in_, so the name-based feature_leak silently returns clean.
 # The permutation-based fallback must still flag a model that trained on the

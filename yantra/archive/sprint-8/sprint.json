@@ -5,7 +5,7 @@
   "epics": [
     "E-007"
   ],
-  "status": "active",
+  "status": "closed",
   "escalation": {
     "promoted_to_hard": false,
     "reasons": []

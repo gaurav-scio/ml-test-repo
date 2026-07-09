@@ -235,7 +235,7 @@
     {
       "id": "E-007",
       "title": "analyze.py paired comparison and leakage reporting",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",

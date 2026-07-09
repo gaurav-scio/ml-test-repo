@@ -174,7 +174,7 @@
     {
       "id": "E-005",
       "title": "task.md prompts and train.py stubs for all 8 tasks",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",

@@ -941,3 +941,10 @@
 {"schema_version":1,"ts":"2026-07-09T11:46:06Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
 {"schema_version":1,"ts":"2026-07-09T11:46:28Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
 {"schema_version":1,"ts":"2026-07-09T11:52:13Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T11:52:19Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T11:52:26Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T11:52:28Z","type":"gate","task_id":"T-005.1","data":{"gate_id":"tdd_task","boundary":"T-005.1","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version": 1, "ts": "2026-07-09T11:52:28Z", "type": "cost", "task_id": "T-005.1", "data": {"tokens": 87462, "input_tokens": 0, "output_tokens": 87462, "usd": 1.31193, "model": "claude-sonnet-5", "attributed": ["coder"]}}
+{"schema_version":1,"ts":"2026-07-09T11:53:02Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T11:53:12Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}
+{"schema_version":1,"ts":"2026-07-09T11:58:15Z","type":"gate","task_id":"_pathguard","data":{"gate_id":"path_guard","boundary":"write:bash-command","verdict":"pass","reason":null,"cost":{"tokens":null,"ms":null}}}

@@ -14,7 +14,7 @@
     {
       "id": "T-005.1",
       "epic": "E-005",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_task_prompts.py::test_task_md_prompt_symmetry_across_all_tasks",
       "ownership": [
         "tests/test_task_prompts.py"
@@ -26,7 +26,10 @@
       },
       "waivers_used": 0,
       "kind": "acceptance-compilation",
-      "execution": "in-session"
+      "execution": "in-session",
+      "ownership_actual": [
+        "tests/test_task_prompts.py"
+      ]
     },
     {
       "id": "T-005.2",
@@ -34,7 +37,9 @@
       "status": "pending",
       "failing_test": "tests/test_task_prompts.py::test_task_md_prompt_symmetry_across_all_tasks",
       "ownership": [
-        "src/task_prompts.py"
+        "src/task_prompts.py",
+        "tasks/*/task.md",
+        "tasks/*/train.py"
       ],
       "ownership_confidence": "soft",
       "budget": {

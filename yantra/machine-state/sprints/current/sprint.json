@@ -14,7 +14,7 @@
     {
       "id": "T-008.1",
       "epic": "E-008",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_readme.py::test_readme_documents_three_commands_and_invoke_agent_wiring",
       "ownership": [
         "tests/test_readme.py",
@@ -27,7 +27,11 @@
       },
       "waivers_used": 0,
       "kind": "acceptance-compilation",
-      "execution": "in-session"
+      "execution": "in-session",
+      "ownership_actual": [
+        "tests/test_readme.py",
+        "tests/test_repo_hygiene.py"
+      ]
     },
     {
       "id": "T-008.2",
@@ -35,7 +39,9 @@
       "status": "pending",
       "failing_test": "tests/test_readme.py::test_readme_documents_three_commands_and_invoke_agent_wiring",
       "ownership": [
-        "src/readme.py"
+        "src/readme.py",
+        "README.md",
+        ".gitignore"
       ],
       "ownership_confidence": "soft",
       "budget": {

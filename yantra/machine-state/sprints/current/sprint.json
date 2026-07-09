@@ -36,11 +36,14 @@
     {
       "id": "T-003.2",
       "epic": "E-003",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_make_holdouts.py::test_t6_titanic_includes_leak_columns",
       "ownership": [
         "src/make_holdouts.py",
-        "make_holdouts.py"
+        "make_holdouts.py",
+        "lib/leakcheck.py",
+        "tests/test_make_holdouts.py",
+        "tests/test_leakcheck.py"
       ],
       "ownership_confidence": "soft",
       "budget": {
@@ -54,12 +57,15 @@
         "AC1",
         "AC2",
         "AC3"
+      ],
+      "ownership_actual": [
+        "make_holdouts.py"
       ]
     },
     {
       "id": "T-003.3",
       "epic": "E-003",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_leakcheck.py::test_leakcheck_flags_t6_and_t7_leak_columns",
       "ownership": [
         "src/leakcheck.py",
@@ -76,6 +82,9 @@
       "criteria": [
         "AC4",
         "AC5"
+      ],
+      "ownership_actual": [
+        "lib/leakcheck.py"
       ]
     }
   ],

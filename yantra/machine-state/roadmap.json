@@ -143,7 +143,7 @@
     {
       "id": "E-004",
       "title": "grade.py for all 8 tasks",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",

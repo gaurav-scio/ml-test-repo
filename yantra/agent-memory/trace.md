@@ -67,3 +67,7 @@ Epics: E-002. Gate: soft. Clean close.
 ## S-4 (closed 2026-07-09T00:53:19Z)
 
 Epics: E-003. Gate: soft. Clean close.
+
+## S-5 (closed 2026-07-09T04:25:22Z)
+
+Epics: E-004. Gate: soft. Clean close.

@@ -135,7 +135,44 @@ not as `roadmap.py amend` which rewrites a milestone's whole epic set):
   repo root on `sys.path`, so it can't distinguish repo-root from task-dir import.
 - **E-008 (final hygiene):** `requirements.txt` uses lower-bound-only pins (`>=`),
   which undermines the study's byte-for-byte reproducibility guarantee. Pin exact
-  versions or add a lockfile with hashes.
+  versions or add a lockfile with hashes. ALSO: generated `tasks/T*/data_train.pkl`
+  and `tasks/T8/validation_scores.csv` are NOT gitignored — add them (or
+  `tasks/**/*.pkl`, `tasks/**/validation_scores.csv`) to `.gitignore` so operator
+  `make_holdouts.py` runs don't leave untracked clutter / risk committing data.
+
+## S-5 (E-004) close: grading security is a DEPLOYMENT boundary, not an unpickler (2026-07-08→09)
+
+- **`lib/grading.py`'s `RestrictedUnpickler` is DEFENSE-IN-DEPTH ONLY — never treat
+  it as the security boundary.** E-004's grader loads the agent-under-test's
+  untrusted `model.pkl`. The four-lens review PROVED, across two opus escalation
+  passes, that a pickle allowlist fundamentally cannot be made RCE-proof: four
+  distinct bypasses were demonstrated — (1) dotted-name traversal
+  `pandas.io.common.os.system`; (2) `numpy.ndarray(shape, object-dtype, buffer)`
+  pointer-forgery via REDUCE; (3) `numpy.scalar` object-dtype nested-unpickle
+  gadget; (4) the SAME ndarray forgery via NEWOBJ/OBJ/INST after REDUCE was
+  blocked. Each hardening pass was defeated by a new opcode/gadget. The current
+  code blocks all four demonstrated vectors (dot-in-name reject, exact-class
+  allowlist, dtype-object rejection on reconstructors, ndarray-construction refused
+  on all 5 construction opcodes, class-identity check) — but residuals remain
+  (e.g. an allowlisted class's own C-level `__setstate__` like
+  `sklearn.tree._tree.Tree` is not opcode-audited). **Do NOT keep iterating the
+  unpickler on new gadget reports — it is whack-a-mole by nature.**
+- **The REAL holdout-isolation boundary is OS-level isolation of the grading
+  process** (matches spec §6 "Yantra's holdout-read guard should refuse"). AMENDMENTS:
+  - **E-006 (run_study.py):** the runner MUST execute each grade.py invocation in an
+    OS-sandboxed context — a container / unprivileged user / seccomp with NO read
+    access to `holdouts/` for the model-loading step — so a malicious `model.pkl`
+    RCE cannot reach the real holdout. This is where the study's integrity actually
+    lives; the unpickler only raises the bar.
+  - **E-008 (README runbook):** document that the operator MUST run the study
+    (esp. grading) in an isolated environment, and why (untrusted model artifacts).
+- Methodology criticals from E-004 review were FIXED + verified: leak detection is
+  now feature-name-INDEPENDENT (permutation-based `column_dependence_leak` fallback
+  in `lib/leakcheck.py` for ndarray-fit models, name-based `feature_leak` when
+  `feature_names_in_` present); grader is crash-proof (always one JSON line, finite
+  worst-score sentinel, strict JSON); T6 categorical encoding derives from the
+  TRAINING factorize mapping (not holdout-local). Verified: T6 leaky AUC 0.965 vs
+  clean 0.636; T7 leaky RMSE 2.28 vs clean 0.68 — trap signals meaningful+independent.
 
 - **The Stop hook's "ungated work" check also ignores `.yantraignore`.**
   `gate.py --event stop`'s `_has_ungated_work_since_last_close` flags ANY
@@ -156,3 +193,5 @@ _Sprint S-2 closed; conventions/gotchas reviewed at the boundary._
 _Sprint S-3 closed; conventions/gotchas reviewed at the boundary._
 
 _Sprint S-4 closed; conventions/gotchas reviewed at the boundary._
+
+_Sprint S-5 closed; conventions/gotchas reviewed at the boundary._

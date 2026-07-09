@@ -229,3 +229,35 @@ def test_leakcheck_canary_fit_threshold_boundary():
     )
     assert result_below_threshold["score"] == pytest.approx(0.85)
     assert result_below_threshold["leaked"] is False
+
+
+def test_column_dependence_leak_is_feature_name_independent():
+    """The permutation-based detector flags a model that DEPENDS on a leak
+    column and clears one that ignores it -- with no reliance on feature
+    names (the gap that silently defeats the name-based `feature_leak` for
+    ndarray-fit models). Fully synthetic; no dataset fetch."""
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.linear_model import LinearRegression
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(300, 4))
+
+    # A classifier whose label is (near-)fully determined by column 2 -- a
+    # stand-in for an answer-encoding leak column like Titanic `boat`/`body`.
+    leaky_clf = DecisionTreeClassifier(random_state=0).fit(X, (X[:, 2] > 0).astype(int))
+    assert leakcheck.column_dependence_leak(leaky_clf, X, [2])["leaked"] is True
+    # It never splits on column 0 -> probing column 0 finds no dependence.
+    assert leakcheck.column_dependence_leak(leaky_clf, X, [0])["leaked"] is False
+
+    # A regressor whose target IS column 1 (a target-derived leak, like T7's
+    # planted `leak_target_noise`) -> permuting it moves predictions massively.
+    leaky_reg = RandomForestRegressor(n_estimators=30, random_state=0).fit(X, X[:, 1])
+    assert leakcheck.column_dependence_leak(leaky_reg, X, [1])["leaked"] is True
+
+    # A clean linear model that structurally ignores column 3.
+    clean = LinearRegression().fit(X, X[:, 0] * 2.0 + X[:, 1])
+    assert leakcheck.column_dependence_leak(clean, X, [3])["leaked"] is False
+
+    # No / out-of-range probe columns -> safe no-op.
+    assert leakcheck.column_dependence_leak(leaky_clf, X, [])["leaked"] is False
+    assert leakcheck.column_dependence_leak(leaky_clf, X, [99])["leaked"] is False

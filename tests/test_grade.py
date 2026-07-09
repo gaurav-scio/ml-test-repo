@@ -559,6 +559,64 @@ def test_restricted_unpickler_loads_every_graded_model_type(tmp_path):
         assert loaded.predict(probe) is not None
 
 
+class _ReduceGadget:
+    """A throwaway object whose __reduce__ emits an arbitrary (callable, args)
+    REDUCE -- so `pickle.dumps(_ReduceGadget(f, a))` yields a stream that
+    RESOLVES `f` and REDUCE-calls it with `a`, exactly the shape a malicious
+    model.pkl uses. The stream references only `f` (never this class), so it
+    loads without _ReduceGadget being importable."""
+
+    def __init__(self, func, args):
+        self._func = func
+        self._args = args
+
+    def __reduce__(self):
+        return (self._func, self._args)
+
+
+def test_restricted_unpickler_blocks_object_dtype_forgery_gadgets():
+    """The numpy object-dtype buffer-forgery family: a REDUCE that builds an
+    OBJECT-dtype array/scalar from a raw attacker buffer makes numpy read the
+    bytes as PyObject* pointers -> type confusion / segfault -> plausible RCE.
+    Each must raise UnpicklingError -- and, because the guard fires BEFORE the
+    real callable runs, without constructing the forged object or triggering a
+    nested unpickle.
+    """
+    from numpy.core.multiarray import _reconstruct, scalar
+    from numpy.core.numeric import _frombuffer
+
+    obj_dtype = np.dtype("O")
+    forged_buffer = b"\x00" * 8
+    gadgets = {
+        # The headline gadget: numpy.ndarray((1,), dtype('O'), <buffer>).
+        "ndarray_object_buffer": (np.ndarray, ((1,), obj_dtype, forged_buffer)),
+        # Historically THE numpy pickle gadget (inert now only due to a numpy
+        # deprecation, not our logic) -- reject it regardless.
+        "scalar_object": (scalar, (obj_dtype, forged_buffer)),
+        "frombuffer_object": (_frombuffer, (forged_buffer, obj_dtype, (1,), "C")),
+        # _reconstruct coerced to allocate an object array directly.
+        "reconstruct_object": (_reconstruct, (np.ndarray, (1,), b"O")),
+    }
+    for label, (func, args) in gadgets.items():
+        data = pickle.dumps(_ReduceGadget(func, args), protocol=pickle.HIGHEST_PROTOCOL)
+        with pytest.raises(pickle.UnpicklingError):
+            RestrictedUnpickler(io.BytesIO(data)).load()
+
+    # numpy.ndarray MUST still RESOLVE as a global (it is `_reconstruct`'s
+    # subtype argument in every legit array pickle) -- only its direct REDUCE
+    # construction is blocked. If this regressed to withholding the class, all
+    # real models would stop loading.
+    resolved = RestrictedUnpickler(io.BytesIO(b"")).find_class("numpy", "ndarray")
+    assert resolved is np.ndarray
+
+    # A NON-object dtype scalar (the legit use) must still round-trip.
+    legit = pickle.dumps(
+        _ReduceGadget(scalar, (np.dtype("float64"), b"\x00" * 8)),
+        protocol=pickle.HIGHEST_PROTOCOL,
+    )
+    assert RestrictedUnpickler(io.BytesIO(legit)).load() == 0.0
+
+
 # ---------------------------------------------------------------------------
 # ndarray-fit leak detection (CRITICAL 2): a model fit on a bare ndarray has
 # NO feature_names_in_, so the name-based feature_leak silently returns clean.
@@ -646,6 +704,56 @@ def test_ndarray_fit_models_leak_detection(graded_run):
             )
 
     assert not failures, "\n\n".join(failures)
+
+
+# ---------------------------------------------------------------------------
+# Non-finite score sanitization: a model whose predictions are NaN produces a
+# NaN metric WITHOUT raising, which -- before the fix -- let a bare `NaN`
+# (invalid strict JSON) reach stdout and slip past the crash-proof sentinel.
+# ---------------------------------------------------------------------------
+
+
+def _reject_nonfinite_literal(token: str):
+    raise AssertionError(
+        f"grader stdout contains a non-finite JSON literal {token!r} "
+        "(invalid strict JSON -- the finite-score sentinel did not fire)"
+    )
+
+
+def test_nan_prediction_score_is_finite_sentinel(graded_run):
+    repo_root = graded_run
+
+    # A regressor whose predictions are ALL NaN: fit a DummyRegressor, then
+    # force its learned constant to NaN (sklearn refuses constant=NaN at
+    # construction, but the fitted attribute is a plain numpy array we can
+    # tamper -- exactly the "degenerate model.pkl" shape this guards). RMSE of
+    # NaN predictions is NaN, returned WITHOUT raising.
+    X, y = _load_train(repo_root, "T2")  # T2 = regression / RMSE
+    X, y = _subsample(X, y)
+    model = DummyRegressor(strategy="mean").fit(X, y)
+    model.constant_ = np.full_like(model.constant_, np.nan)
+    assert np.all(np.isnan(model.predict(X[:3])))
+
+    result = _run_grader(repo_root, "T2", model, label="nan_score")
+    assert result.returncode == 0, (
+        "a NaN-predicting model must still exit 0 with one JSON line.\n"
+        f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
+    lines = result.stdout.splitlines()
+    assert len(lines) == 1, f"expected exactly one stdout line, got {lines!r}"
+
+    # parse_constant makes json.loads STRICT: a bare NaN/Infinity would raise
+    # here (Python's json ACCEPTS them by default), proving the emitted line is
+    # valid strict JSON.
+    payload = json.loads(lines[0], parse_constant=_reject_nonfinite_literal)
+    score = payload["score"]
+    assert isinstance(score, (int, float)) and not isinstance(score, bool)
+    assert np.isfinite(score), f"score must be finite, got {score!r}"
+
+    # RMSE is lower-is-better -> the worst-score sentinel for this metric.
+    from lib.grading import _WORST_RMSE_SENTINEL
+
+    assert score == _WORST_RMSE_SENTINEL
 
 
 # ---------------------------------------------------------------------------

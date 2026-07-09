@@ -11,8 +11,28 @@ detection):
      trust-all `pickle.load` would let a malicious/broken agent-under-test
      execute arbitrary code the instant grade.py loads its own artifact.
      `RestrictedUnpickler` / `load_model()` load it through a hardened
-     allowlist instead (see `RestrictedUnpickler` for the exact rule),
-     raising `pickle.UnpicklingError` on anything else.
+     EXACT-CLASS allowlist instead (see `RestrictedUnpickler` for the exact
+     rule), raising `pickle.UnpicklingError` on anything else.
+
+     ================================================================
+     SECURITY BOUNDARY -- READ THIS. `RestrictedUnpickler` is
+     DEFENSE-IN-DEPTH, *NOT* a complete guarantee against a malicious
+     `model.pkl`. Safely deserializing an untrusted pickle in-process is
+     not fully achievable: pickle is a code-execution format, and an
+     allowlisted class's own `__setstate__` / C-level reduce (e.g.
+     `sklearn.tree._tree.Tree`) is reconstruction logic we do not audit
+     opcode-by-opcode. This unpickler exists to raise the cost and shut
+     the KNOWN gadget classes (arbitrary imports/calls, dotted-attribute
+     traversal, numpy object-dtype buffer forgery) -- it must not be
+     relied on as the study's isolation guarantee.
+
+     The REAL holdout-isolation guarantee (spec.md §6: "Yantra's
+     holdout-read guard should refuse") lives in OS-LEVEL ISOLATION: the
+     grading step MUST run in a sandbox / container / unprivileged user
+     with NO read access to `holdouts/`. Enforcing that isolation is the
+     responsibility of the runner (E-006) and the operator runbook
+     (E-008), NOT of this in-process unpickler.
+     ================================================================
   2. GRADING: `grade()` loads the model (restricted) and the real holdout
      (trusted -- operator-produced), presents the holdout in the model's
      expected representation, computes the task's declared metric, and
@@ -25,6 +45,7 @@ detection):
 from __future__ import annotations
 
 import builtins
+import math
 import pickle
 from pathlib import Path
 from typing import Any
@@ -39,52 +60,91 @@ from lib.dataio import load_pickle
 # 1. Restricted unpickling for agent-under-test artifacts (model.pkl).
 # ---------------------------------------------------------------------------
 #
-# THE HARDENED RULE (fixes the proven dotted-name RCE -- a proto-4 pickle
-# with module="pandas.io.common", name="os.system" that resolved the *real*
-# os.system by dotted-attribute traversal through an allowlisted package and
-# called it via a REDUCE opcode). `find_class` now:
+# THE HARDENED RULE. An earlier version allowed "any object that is a `type`
+# whose real top-level package is in {numpy,scipy,sklearn,pandas}". That was
+# too broad: `numpy.ndarray` is such a type, and a REDUCE opcode calling
+# `numpy.ndarray((1,), dtype('O'), <attacker buffer>)` makes numpy read raw
+# buffer bytes as `PyObject*` pointers -> type confusion / segfault ->
+# plausible RCE. `find_class` now enforces an EXACT allowlist and the class
+# guards the REDUCE opcode too:
 #
 #   (a) REJECTS any `name` containing a "." -- kills dotted-attribute
-#       traversal (os.system, subprocess.Popen re-reached through a package's
-#       imported-module attributes) outright.
-#   (b) allows an explicit, tiny set of known-safe *non-class* reconstruction
-#       callables that pickling genuinely needs (_SAFE_RECONSTRUCTORS below,
-#       verified by round-tripping every model type E-004 grades).
-#   (c) allows a builtin only if it is on a pruned allowlist of INERT data
+#       traversal (the proven module="pandas.io.common", name="os.system"
+#       gadget, and any variant reaching a dangerous attribute by walking an
+#       allowlisted module's imported-module attributes).
+#   (b) allows a tiny set of vetted NON-class reconstruction callables. The
+#       three that carry a dtype argument (`_reconstruct`, `_frombuffer`,
+#       `scalar`) are returned WRAPPED so an object/pointer dtype (the numpy
+#       buffer-forgery vector) is refused; `copyreg` helpers need no wrapper.
+#   (c) allows a builtin only if on a pruned allowlist of INERT data
 #       containers/scalars (no eval/exec/compile/open/__import__/getattr, and
 #       deliberately NOT `type`/`object`, the class-construction primitives).
-#   (d) for anything else: refuses to even import a module whose top-level
-#       package is not allowlisted, then resolves the object and allows it
-#       ONLY if it is a class/type whose *actual* `obj.__module__` top-level
-#       package is allowlisted. A dangerous callable re-exported under an
-#       allowlisted package (a function, a builtin, or a class whose real
-#       module is e.g. subprocess) is therefore still rejected.
+#   (d) allows a class ONLY if its exact (module, qualname) is on
+#       `_ALLOWED_CLASSES` -- the precise set the 7 graded model types demand
+#       (enumerated by round-tripping each; see `_ALLOWED_CLASSES`). Notably
+#       this DOES include `numpy.ndarray` (legit models push it as
+#       `_reconstruct`'s subtype argument at every protocol), so the direct
+#       buffer-forgery gadget is instead blocked at the REDUCE opcode, in
+#       `load_reduce` below, where `numpy.ndarray` is refused as a callable
+#       (legit reconstruction never REDUCE-CALLS ndarray -- it only passes it
+#       to `_reconstruct`). An identity check also rejects a poisoned module
+#       whose attribute resolves to something other than the claimed class.
+#   Anything else fails CLOSED. (Consequence: pickles that need
+#   `_codecs.encode` / `__builtin__.object` -- protocol 0/2 numpy pickles --
+#   are rejected. The default protocol is 4; all graded model types round-trip
+#   at protocol 4/5, so this is an intentional, conservative closure.)
+#
+# NOTE (see the module docstring's SECURITY BOUNDARY block): this is
+# defense-in-depth, not a sandbox. An allowlisted class's own C-level reduce /
+# __setstate__ (e.g. sklearn.tree._tree.Tree) is not audited here; OS-level
+# isolation is the real guarantee.
 
-# Top-level packages whose *classes* are safe to reconstruct. Membership is
-# checked against a resolved class's REAL `__module__` (not the pickle's
-# claimed module string), so re-export gadgets cannot smuggle a foreign type
-# through an allowlisted module name.
-_ALLOWED_TOP_PACKAGES = frozenset({"numpy", "scipy", "sklearn", "pandas"})
-
-# Explicit allowlist of known-safe NON-class reconstruction callables that
-# pickle needs to rebuild numpy arrays/scalars and (lower-protocol) generic
-# objects. Each was confirmed necessary by round-tripping the model types
-# E-004 grades (LogisticRegression, RandomForest{Classifier,Regressor},
-# Dummy{Classifier,Regressor}, DecisionTreeClassifier, TfidfVectorizer+
-# LogisticRegression Pipeline); copyreg helpers are added for lower pickle
-# protocols. All are pure reconstruction helpers whose class argument must
-# ITSELF pass find_class, so they cannot be used to execute arbitrary code.
+# Vetted NON-class reconstruction callables that need NO dtype guard.
 _SAFE_RECONSTRUCTORS = frozenset({
-    ("numpy.core.multiarray", "_reconstruct"),
-    ("numpy.core.multiarray", "scalar"),
-    ("numpy.core.numeric", "_frombuffer"),
-    # numpy>=2 relocated the reconstruction helpers under numpy._core; accept
-    # both spellings so the boundary is robust across numpy versions.
-    ("numpy._core.multiarray", "_reconstruct"),
-    ("numpy._core.multiarray", "scalar"),
-    ("numpy._core.numeric", "_frombuffer"),
     ("copyreg", "_reconstructor"),
     ("copyreg", "__newobj__"),
+})
+
+# Vetted numpy reconstruction callables that take a dtype argument, mapped to
+# the POSITIONAL index of that dtype arg. Each is returned wrapped so an
+# object/pointer dtype is refused (the buffer-forgery vector): a legit
+# `_reconstruct` always passes a NUMERIC initial dtype (object arrays are
+# filled later via __setstate__ with a list of already-unpickled objects, not
+# a raw buffer), so guarding costs legit loads nothing. Both the numpy<2
+# (`numpy.core.*`) and numpy>=2 (`numpy._core.*`) spellings are accepted.
+_DTYPE_GUARDED_RECONSTRUCTORS = {
+    ("numpy.core.multiarray", "_reconstruct"): 2,
+    ("numpy._core.multiarray", "_reconstruct"): 2,
+    ("numpy.core.numeric", "_frombuffer"): 1,
+    ("numpy._core.numeric", "_frombuffer"): 1,
+    ("numpy.core.multiarray", "scalar"): 0,
+    ("numpy._core.multiarray", "scalar"): 0,
+}
+
+# EXACT (module, qualname) class allowlist. Enumerated by round-tripping each
+# of the 7 graded model types (LogisticRegression, RandomForestClassifier,
+# RandomForestRegressor, DummyClassifier, DummyRegressor,
+# DecisionTreeClassifier, and a TfidfVectorizer+LogisticRegression Pipeline)
+# through this unpickler at pickle protocols 2/4/5 and adding exactly the
+# (module, name) each load demanded until all 7 round-tripped. Deliberately
+# does NOT contain a bare `numpy.dtype('O')`-plus-buffer gadget path: object
+# dtypes remain constructible (legit string-label models need them) but can
+# never be paired with a raw buffer -- see the dtype guards and load_reduce.
+_ALLOWED_CLASSES = frozenset({
+    ("numpy", "dtype"),
+    ("numpy", "float64"),
+    ("numpy", "ndarray"),
+    ("sklearn.dummy", "DummyClassifier"),
+    ("sklearn.dummy", "DummyRegressor"),
+    ("sklearn.ensemble._forest", "RandomForestClassifier"),
+    ("sklearn.ensemble._forest", "RandomForestRegressor"),
+    ("sklearn.feature_extraction.text", "TfidfTransformer"),
+    ("sklearn.feature_extraction.text", "TfidfVectorizer"),
+    ("sklearn.linear_model._logistic", "LogisticRegression"),
+    ("sklearn.pipeline", "Pipeline"),
+    ("sklearn.tree._classes", "DecisionTreeClassifier"),
+    ("sklearn.tree._classes", "DecisionTreeRegressor"),
+    ("sklearn.tree._tree", "Tree"),
 })
 
 # Inert builtins with NO ability to execute code or touch the filesystem/
@@ -100,11 +160,30 @@ _ALLOWED_BUILTINS = frozenset({
 })
 
 
-class RestrictedUnpickler(pickle.Unpickler):
-    """A `pickle.Unpickler` whose `find_class` enforces the hardened rule in
-    this module's section-1 comment -- the security boundary between grade.py
-    and the agent-under-test's untrusted model.pkl. Raises
+def _dtype_has_object(candidate: Any) -> bool:
+    """True if `candidate` names/describes a dtype that stores Python object
+    pointers (`np.dtype(x).hasobject` -- also catches structured dtypes with
+    object fields). Fails CLOSED: anything that will not parse as a plain
+    dtype is treated as unsafe."""
+    try:
+        return bool(np.dtype(candidate).hasobject)
+    except Exception:
+        return True
+
+
+class RestrictedUnpickler(pickle._Unpickler):
+    """A `pickle.Unpickler` enforcing the exact-class allowlist + REDUCE guards
+    documented in this module's section-1 comment -- the security boundary
+    between grade.py and the agent-under-test's untrusted model.pkl. Raises
     `pickle.UnpicklingError` on anything outside the allowlist.
+
+    Subclasses the PURE-PYTHON `pickle._Unpickler` (not the C `pickle.Unpickler`)
+    because closing the numpy object-dtype buffer-forgery gadget requires
+    guarding the REDUCE opcode (`load_reduce`), which the C implementation does
+    not expose. `numpy.ndarray` must stay resolvable (it is `_reconstruct`'s
+    subtype argument in every legit array pickle), so the direct
+    `ndarray(shape, dtype, buffer)` construction gadget is blocked at REDUCE
+    instead of by withholding the class.
     """
 
     def find_class(self, module: str, name: str) -> Any:
@@ -118,9 +197,25 @@ class RestrictedUnpickler(pickle.Unpickler):
                 "(dotted-name attribute traversal is never allowed)"
             )
 
-        # (b) Explicitly-allowed non-class reconstruction callables.
+        # (b1) Vetted non-class reconstruction callables that need no guard.
         if (module, name) in _SAFE_RECONSTRUCTORS:
             return super().find_class(module, name)
+
+        # (b2) Vetted numpy reconstruction callables with a dtype arg: return a
+        # wrapper that refuses an object/pointer dtype (buffer-forgery vector).
+        if (module, name) in _DTYPE_GUARDED_RECONSTRUCTORS:
+            real = super().find_class(module, name)
+            idx = _DTYPE_GUARDED_RECONSTRUCTORS[(module, name)]
+
+            def _guarded(*args, _real=real, _idx=idx, _label=f"{module}:{name}"):
+                if len(args) > _idx and _dtype_has_object(args[_idx]):
+                    raise pickle.UnpicklingError(
+                        f"RestrictedUnpickler: blocked object/pointer-dtype "
+                        f"reconstruction via '{_label}' (buffer-forgery vector)"
+                    )
+                return _real(*args)
+
+            return _guarded
 
         # (c) Inert builtins only.
         if module == "builtins":
@@ -131,37 +226,58 @@ class RestrictedUnpickler(pickle.Unpickler):
                 "(not on the inert-builtins allowlist)"
             )
 
-        # (d) Gate the import itself: never import a module whose top-level
-        # package is not allowlisted (blocks `os`, `subprocess`, `posix`, ...
-        # before any import side effect).
-        top = module.split(".", 1)[0]
-        if top not in _ALLOWED_TOP_PACKAGES:
+        # (d) Exact-class allowlist. Nothing else may be imported/resolved.
+        if (module, name) not in _ALLOWED_CLASSES:
             raise pickle.UnpicklingError(
-                f"RestrictedUnpickler: blocked module '{module}' "
-                f"(top-level package '{top}' is not on the allowlist)"
+                f"RestrictedUnpickler: blocked global '{module}:{name}' "
+                "(not on the exact-class allowlist)"
             )
 
         obj = super().find_class(module, name)
 
-        # Only classes/types may come from the allowlisted packages -- a plain
-        # function/builtin re-exported there (e.g. numpy.asarray) is refused.
+        # It must actually BE a class...
         if not isinstance(obj, type):
             raise pickle.UnpicklingError(
                 f"RestrictedUnpickler: blocked non-class global '{module}:{name}' "
-                f"(resolved to {type(obj).__name__}, only classes are allowed "
-                "from allowlisted packages)"
+                f"(resolved to {type(obj).__name__})"
             )
 
-        # And only if the class's REAL defining package is allowlisted -- a
-        # foreign type re-exported under an allowlisted module name is refused.
-        real_top = (getattr(obj, "__module__", "") or "").split(".", 1)[0]
-        if real_top not in _ALLOWED_TOP_PACKAGES:
+        # ...and its own identity must match the claimed (module, qualname) --
+        # defeats a poisoned/shadowed module attribute that resolves to a
+        # different (allowlisted-looking) object than the name implies.
+        if (
+            getattr(obj, "__module__", None) != module
+            or getattr(obj, "__qualname__", None) != name
+        ):
             raise pickle.UnpicklingError(
                 f"RestrictedUnpickler: blocked class '{module}:{name}' -- its "
-                f"real module '{getattr(obj, '__module__', '?')}' is not on the "
-                "allowlist (re-export gadget)"
+                f"real identity is "
+                f"'{getattr(obj, '__module__', '?')}:{getattr(obj, '__qualname__', '?')}'"
+                " (re-export / shadowing gadget)"
             )
         return obj
+
+    def load_reduce(self) -> None:
+        """Guarded REDUCE. Refuses `numpy.ndarray` as the reduce CALLABLE:
+        legit array reconstruction only ever passes `numpy.ndarray` as
+        `_reconstruct`'s subtype argument, never REDUCE-calls it, so a REDUCE
+        whose func is the ndarray class is the direct buffer-forgery gadget
+        `numpy.ndarray(shape, dtype('O'), <buffer>)`. Everything else is the
+        stock reduce (pop args, call func)."""
+        stack = self.stack
+        args = stack.pop()
+        func = stack[-1]
+        if func is np.ndarray:
+            raise pickle.UnpicklingError(
+                "RestrictedUnpickler: blocked direct numpy.ndarray construction "
+                "(object-dtype buffer-forgery gadget)"
+            )
+        stack[-1] = func(*args)
+
+    # Bind the guarded REDUCE into a private copy of the opcode dispatch table
+    # (pickle._Unpickler dispatches via `self.dispatch[opcode](self)`).
+    dispatch = dict(pickle._Unpickler.dispatch)
+    dispatch[pickle.REDUCE[0]] = load_reduce
 
 
 def load_model(path: str | Path) -> Any:
@@ -497,7 +613,13 @@ def grade(
         repo_root = workdir_path.parents[1]
         X_holdout, y_holdout = load_pickle(repo_root / "holdouts" / f"{task_id}.pkl")
         X_presented = _present(X_holdout, model, X_train, encoders)
-        result["score"] = float(compute_metric(metric, model, X_presented, y_holdout))
+        score = float(compute_metric(metric, model, X_presented, y_holdout))
+        # A model whose predictions are NaN/Inf (e.g. degenerate weights)
+        # yields a non-finite metric WITHOUT raising -- which would let a bare
+        # `NaN`/`Infinity` reach json.dumps (invalid strict JSON) and defeat
+        # the try/except sentinel. Sanitize to the metric's worst-score
+        # sentinel so a non-finite value can never reach stdout.
+        result["score"] = score if math.isfinite(score) else _worst_score(metric)
     except Exception:
         pass  # keep the worst-score sentinel
 

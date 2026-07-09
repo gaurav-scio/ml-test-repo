@@ -36,12 +36,13 @@
     {
       "id": "T-008.2",
       "epic": "E-008",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_readme.py::test_readme_documents_three_commands_and_invoke_agent_wiring",
       "ownership": [
         "src/readme.py",
         "README.md",
-        ".gitignore"
+        ".gitignore",
+        "tests/test_repo_hygiene.py"
       ],
       "ownership_confidence": "soft",
       "budget": {
@@ -53,6 +54,10 @@
       "criterion": "AC1",
       "criteria": [
         "AC1"
+      ],
+      "ownership_actual": [
+        ".gitignore",
+        "README.md"
       ]
     },
     {

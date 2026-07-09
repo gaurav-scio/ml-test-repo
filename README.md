@@ -198,6 +198,81 @@ test suite monkeypatches this seam.
 
 ---
 
+## Ablation experiments
+
+This harness is a **two-arm A/B instrument** (`vanilla` vs `yantra`). You can
+ablate along two axes — one needs no code, the other does. Know which is which
+before you plan a study.
+
+### Config-level ablations (no code change)
+
+Anything in `config.yaml` can be varied to isolate its effect. Run each variant
+as a *separate* study writing to its *own* `results.csv`, then analyze each
+independently:
+
+```bash
+# Baseline run (uses config.yaml as-is, writes ./results.csv).
+python run_study.py
+mv results.csv results_baseline.csv        # archive before changing anything
+rm -rf work/                               # clear per-run sandboxes between variants
+
+# Variant: edit config.yaml (e.g. a different model snapshot), then run again.
+$EDITOR config.yaml
+python run_study.py
+mv results.csv results_variant.csv
+
+python analyze.py results_baseline.csv     # analyze each variant on its own
+python analyze.py results_variant.csv
+```
+
+Useful knobs and what they ablate:
+
+- **`tasks`** — shrink to a subset to isolate a task family (e.g. only the trap
+  tasks `[T6, T7, T8]` to focus on the hygiene signal, or the clean tasks to
+  focus on raw performance).
+- **`k`** — lower for a quick pilot; raise to tighten the confidence interval.
+- **`budget`** — sweep `max_tokens` / `max_wall_clock_minutes` to test how
+  compute-sensitive the plugin's effect is.
+- **`model`** — change the snapshot to test whether an effect holds across
+  models.
+
+Caveats:
+
+- The scripts read `config.yaml` and write `results.csv` **in the repo root** —
+  there is no `--config` / `--out` flag yet. Keep variants separate by archiving
+  `results.csv` (and clearing `work/`) between runs, or by running each variant
+  in its own checkout/copy.
+- `run_study.py` is resumable and keys on `(task, arm, rep)`; it *appends* to
+  whatever `results.csv` is present. Don't run two variants into the same file.
+- The anti-confound rule still holds *within* every run: both arms always share
+  the identical `model` and `budget`. A config-level ablation varies that shared
+  setting across *separate* runs — it never makes the two arms differ inside one
+  run.
+
+### Arm / plugin-feature ablations (requires code changes)
+
+The arm set is intentionally **fixed in code**: `ARMS = ("vanilla", "yantra")`
+in `run_study.py`, and `analyze.py` computes a single `yantra − vanilla` delta
+over exactly those two arms. So ablating the *plugin itself* — adding a third
+arm (e.g. `yantra` with one feature disabled) or comparing several plugin
+configurations — is **not** a config change today. To support it you must:
+
+1. **`run_study.py`** — generalize `ARMS` into a list of named arms (ideally read
+   from `config.yaml`) so the run plan becomes `tasks × arms × range(k)`.
+2. **`invoke_agent(arm, workdir, budget, model)`** — dispatch on arbitrary arm
+   names (not just `"vanilla"` / `"yantra"`) to the corresponding agent/plugin
+   configuration, still passing every arm the identical `model` and `budget`.
+3. **`analyze.py`** — replace the hardcoded two-arm `yantra − vanilla` delta with
+   an N-arm comparison against a chosen baseline arm (per-arm-vs-baseline deltas
+   and a Wilcoxon test per pair), and generalize the leakage / variance tables
+   (which currently pivot on the two fixed arm names).
+
+The acceptance tests in `tests/test_run_study.py` and `tests/test_analyze.py`
+pin the current two-arm contract — update them alongside any such change. If you
+want this as first-class N-arm support rather than a one-off fork, scope it as
+its own epic (arm-config contract → failing tests → `run_study` / `analyze`
+changes).
+
 ## ⚠️ SECURITY: holdout isolation — read before grading real runs
 
 `grade.py` loads the agent-under-test's `model.pkl` — **untrusted code you did

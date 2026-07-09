@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "S-7",
+  "gate": "soft",
+  "epics": [
+    "E-006"
+  ],
+  "status": "active",
+  "escalation": {
+    "promoted_to_hard": false,
+    "reasons": []
+  },
+  "tasks": [
+    {
+      "id": "T-006.1",
+      "epic": "E-006",
+      "status": "pending",
+      "failing_test": "tests/test_run_study.py::test_builds_shuffled_task_arm_replicate_product",
+      "ownership": [
+        "tests/test_run_study.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "kind": "acceptance-compilation",
+      "execution": "in-session"
+    },
+    {
+      "id": "T-006.2",
+      "epic": "E-006",
+      "status": "pending",
+      "failing_test": "tests/test_run_study.py::test_builds_shuffled_task_arm_replicate_product",
+      "ownership": [
+        "src/run_study.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC1",
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3",
+        "AC4"
+      ]
+    }
+  ],
+  "cost_baseline": 19
+}

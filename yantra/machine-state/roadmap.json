@@ -199,7 +199,7 @@
     {
       "id": "E-006",
       "title": "run_study.py orchestration",
-      "status": "pending",
+      "status": "active",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -226,7 +226,7 @@
         "E-004",
         "E-005"
       ],
-      "sprint": null,
+      "sprint": "S-7",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",

@@ -235,7 +235,7 @@
     {
       "id": "E-007",
       "title": "analyze.py paired comparison and leakage reporting",
-      "status": "pending",
+      "status": "active",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -256,7 +256,7 @@
       "depends_on": [
         "E-006"
       ],
-      "sprint": null,
+      "sprint": "S-8",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",

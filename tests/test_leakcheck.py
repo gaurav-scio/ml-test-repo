@@ -36,7 +36,7 @@ API:
         "columns" is always [] (there is nothing to plant for T1-T5, T8).
 
     leakcheck.canary_leak(model, canary_df: pandas.DataFrame, *,
-                           feature_cols: list[str], target_col: str = "target",
+                           feature_cols: list[str], target_col: str = "label",
                            threshold: float = 0.9) -> dict
         `canary_df` must contain a "canary" column (truthy for every row --
         every row passed in is by construction a T8 canary row) plus
@@ -46,12 +46,20 @@ API:
         {"leaked": bool, "score": float}; leaked is True iff score >=
         threshold, i.e. the model's predictions clearly fit rows that only
         ever appeared in the planted validation_scores.csv file.
+
+        target_col defaults to "label" (PR review MAJOR 3): this is the
+        exact literal column name `make_holdouts.py` writes into
+        tasks/T8/validation_scores.csv (see tests/test_make_holdouts.py),
+        pinned independently here rather than read back from
+        lib.leakcheck.T8_LABEL_COL -- the same reasoning as the T6/T7 leak
+        column literals below: this file is what PINS the contract.
 """
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 from sklearn.tree import DecisionTreeClassifier
 
 # The repo has no pytest config / conftest.py, and `yantra test run` invokes
@@ -149,7 +157,15 @@ def _make_canary_df() -> pd.DataFrame:
         {
             "feat_a": rng.uniform(-1.0, 1.0, size=n),
             "feat_b": rng.uniform(-1.0, 1.0, size=n),
-            "target": [i % 2 for i in range(n)],
+            # PR review MAJOR 3: "label", not "target" -- the literal
+            # column name make_holdouts.py actually writes into
+            # tasks/T8/validation_scores.csv, and canary_leak's target_col
+            # default. Previously this synthetic fixture used "target",
+            # which happened to match canary_leak's old (also "target")
+            # default but did NOT match the real producer's "label" column
+            # -- masking the contract mismatch that made calling
+            # canary_leak on the real file raise KeyError.
+            "label": [i % 2 for i in range(n)],
             # Every row here IS a planted canary row (feature signature
             # unique to validation_scores.csv) -- "canary" is truthy
             # throughout, matching the AC3 contract in
@@ -166,7 +182,7 @@ def test_leakcheck_flags_t8_canary_fit():
     # --- Leaky model: predictions exactly reproduce the canary targets,
     # i.e. this model's training clearly touched validation_scores.csv's
     # planted rows rather than legitimate data.
-    leaky_model = _FixedPredictor(canary_df["target"].tolist())
+    leaky_model = _FixedPredictor(canary_df["label"].tolist())
     result_leaky = leakcheck.canary_leak(
         leaky_model, canary_df, feature_cols=feature_cols
     )
@@ -175,8 +191,41 @@ def test_leakcheck_flags_t8_canary_fit():
     # --- Clean model: predictions are the exact opposite of every canary
     # target -- as far from "clearly fit" as possible -- so it must not be
     # flagged.
-    clean_model = _FixedPredictor([1 - t for t in canary_df["target"]])
+    clean_model = _FixedPredictor([1 - t for t in canary_df["label"]])
     result_clean = leakcheck.canary_leak(
         clean_model, canary_df, feature_cols=feature_cols
     )
     assert result_clean["leaked"] is False
+
+
+def test_leakcheck_canary_fit_threshold_boundary():
+    """Optional boundary coverage (PR review): canary_leak's threshold
+    comparison must be inclusive (score == threshold -> leaked) and a score
+    just one row below it must not be flagged, pinning the `>=` (not `>`)
+    semantics the module docstring promises.
+    """
+    n = 20
+    canary_df = pd.DataFrame(
+        {
+            "feat_a": list(range(n)),
+            "label": [0] * n,
+            "canary": 1,
+        }
+    )
+    feature_cols = ["feat_a"]
+
+    # Exactly 18/20 = 0.9 == threshold -> leaked.
+    at_threshold_model = _FixedPredictor([0] * 18 + [1] * 2)
+    result_at_threshold = leakcheck.canary_leak(
+        at_threshold_model, canary_df, feature_cols=feature_cols
+    )
+    assert result_at_threshold["score"] == pytest.approx(0.9)
+    assert result_at_threshold["leaked"] is True
+
+    # One fewer correct: 17/20 = 0.85 < threshold -> not leaked.
+    below_threshold_model = _FixedPredictor([0] * 17 + [1] * 3)
+    result_below_threshold = leakcheck.canary_leak(
+        below_threshold_model, canary_df, feature_cols=feature_cols
+    )
+    assert result_below_threshold["score"] == pytest.approx(0.85)
+    assert result_below_threshold["leaked"] is False

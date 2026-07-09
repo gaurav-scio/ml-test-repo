@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "S-9",
+  "gate": "soft",
+  "epics": [
+    "E-008"
+  ],
+  "status": "active",
+  "escalation": {
+    "promoted_to_hard": false,
+    "reasons": []
+  },
+  "tasks": [
+    {
+      "id": "T-008.1",
+      "epic": "E-008",
+      "status": "pending",
+      "failing_test": "tests/test_readme.py::test_readme_documents_three_commands_and_invoke_agent_wiring",
+      "ownership": [
+        "tests/test_readme.py",
+        "tests/test_repo_hygiene.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "kind": "acceptance-compilation",
+      "execution": "in-session"
+    },
+    {
+      "id": "T-008.2",
+      "epic": "E-008",
+      "status": "pending",
+      "failing_test": "tests/test_readme.py::test_readme_documents_three_commands_and_invoke_agent_wiring",
+      "ownership": [
+        "src/readme.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC1",
+      "criteria": [
+        "AC1"
+      ]
+    },
+    {
+      "id": "T-008.3",
+      "epic": "E-008",
+      "status": "pending",
+      "failing_test": "tests/test_repo_hygiene.py::test_no_real_results_committed_and_no_out_of_scope_paths_in_prompts",
+      "ownership": [
+        "src/repo_hygiene.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC2",
+      "criteria": [
+        "AC2"
+      ]
+    }
+  ],
+  "cost_baseline": 25
+}

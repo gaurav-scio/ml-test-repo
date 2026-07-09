@@ -314,10 +314,13 @@ def test_prints_wilcoxon_signed_rank_result(tmp_path, capsys):
         "p-value indicates wilcoxon was not actually called on the right "
         "values"
     )
-    if "statistic" in wilcoxon_result:
-        assert wilcoxon_result["statistic"] == pytest.approx(
-            expected_wilcoxon.statistic, abs=1e-6
-        )
+    assert "statistic" in wilcoxon_result, (
+        "main() must return a dict with a 'statistic' key in 'wilcoxon' -- "
+        "it is a required contract key, not an optional extra"
+    )
+    assert wilcoxon_result["statistic"] == pytest.approx(
+        expected_wilcoxon.statistic, abs=1e-6
+    )
 
     # -- a line containing "wilcoxon" (case-insensitive) AND a parseable
     # p-value float in [0, 1] must be printed on/near the same line.
@@ -419,20 +422,150 @@ def test_prints_leakage_by_arm_and_variance(tmp_path, capsys):
             assert variance_by_arm.loc[task_id, arm] >= 0
 
     # -- printed output: leakage-by-arm table present with matching rates.
-    assert "leak" in captured.lower(), "expected a printed leakage-by-arm table"
-    assert "vanilla" in captured and "yantra" in captured
+    # Scope this to the leakage-by-arm section's own lines (mirroring how
+    # the wilcoxon test above line-searches for "wilcoxon" rather than
+    # grepping all of stdout) so this can't pass on a coincidental
+    # substring match elsewhere in the report (e.g. the variance table).
+    leakage_lines = [line for line in captured.splitlines() if "leak" in line.lower()]
+    assert leakage_lines, "expected a printed leakage-by-arm table"
+    leakage_section = "\n".join(leakage_lines)
+    assert "vanilla" in leakage_section and "yantra" in leakage_section
 
     vanilla_rate_str = f"{expected_leakage_by_arm['vanilla']:.2f}"
     yantra_rate_str = f"{expected_leakage_by_arm['yantra']:.2f}"
-    rounded_captured = re.sub(r"\d+\.\d+", lambda m: f"{float(m.group()):.2f}", captured)
-    assert vanilla_rate_str in rounded_captured, (
+    rounded_section = re.sub(r"\d+\.\d+", lambda m: f"{float(m.group()):.2f}", leakage_section)
+    assert vanilla_rate_str in rounded_section, (
         f"expected the vanilla trap-task leakage rate ({vanilla_rate_str}) "
-        f"to appear (at 2dp) somewhere in printed output"
+        f"to appear (at 2dp) on a leakage-by-arm line, got section: {leakage_section!r}"
     )
-    assert yantra_rate_str in rounded_captured, (
+    assert yantra_rate_str in rounded_section, (
         f"expected the yantra trap-task leakage rate ({yantra_rate_str}) "
-        f"to appear (at 2dp) somewhere in printed output"
+        f"to appear (at 2dp) on a leakage-by-arm line, got section: {leakage_section!r}"
     )
 
     # -- printed output: variance is reported (word "variance" present).
     assert "variance" in captured.lower(), "expected per-arm score variance to be printed"
+
+
+# ---------------------------------------------------------------------------
+# CORRECTNESS 1 -- a missing/blank/NaN `leaked` cell must NOT count as leaked
+# ---------------------------------------------------------------------------
+
+
+def test_missing_leaked_cell_does_not_inflate_leakage_rate(tmp_path, capsys):
+    """A blank `leaked` cell is read by pandas as `float('nan')`. Since
+    `bool(float('nan'))` is `True` in Python, a naive fallback of
+    `bool(value)` for anything that isn't a recognized bool/string would
+    silently count every missing-cell row as leaked and inflate the
+    leakage-by-arm rate. A missing/blank/NaN `leaked` cell must count as
+    NOT leaked.
+    """
+    import analyze
+
+    rows = [
+        # T6 vanilla: 4 reps -- 2 real leaks, 1 row with a BLANK `leaked`
+        # cell (missing data), 1 explicit non-leak. If the blank cell were
+        # (mis)counted as leaked, the rate would be 3/4 = 0.75 instead of
+        # the correct 2/4 = 0.5.
+        _row("T6", "vanilla", 0, 0.60, leaked=True),
+        _row("T6", "vanilla", 1, 0.61, leaked=True),
+        _row("T6", "vanilla", 2, 0.62, leaked=""),
+        _row("T6", "vanilla", 3, 0.63, leaked=False),
+        # T6 yantra: no leaks at all (rate must stay 0.0).
+        _row("T6", "yantra", 0, 0.70, leaked=False),
+        _row("T6", "yantra", 1, 0.71, leaked=False),
+        _row("T6", "yantra", 2, 0.72, leaked=False),
+        _row("T6", "yantra", 3, 0.73, leaked=False),
+    ]
+
+    csv_path = tmp_path / "results.csv"
+    _write_results_csv(csv_path, rows)
+
+    result = analyze.main(csv_path)
+    capsys.readouterr()  # drain stdout; this test asserts on structured return only
+
+    leakage_by_arm = result["leakage_by_arm"]
+    if isinstance(leakage_by_arm, pd.DataFrame):
+        leakage_by_arm = leakage_by_arm.iloc[:, 0]
+
+    assert leakage_by_arm["vanilla"] == pytest.approx(0.5, abs=1e-6), (
+        "the blank `leaked` cell must count as NOT leaked -- 2 real leaks "
+        "out of 4 rows is 0.5; a value of 0.75 would mean the blank cell "
+        "was (mis)counted as leaked via bool(nan) is True"
+    )
+    assert leakage_by_arm["yantra"] == pytest.approx(0.0, abs=1e-6)
+
+
+# ---------------------------------------------------------------------------
+# CORRECTNESS 2 -- wilcoxon must drop NaN deltas (missing-arm tasks), not
+# silently collapse the whole test to nan/nan
+# ---------------------------------------------------------------------------
+
+
+def test_wilcoxon_drops_incomplete_task_missing_one_arm(tmp_path, capsys):
+    """`scipy.stats.wilcoxon` does not raise on NaN input -- it silently
+    returns nan/nan for the WHOLE test if any paired value is NaN. A task
+    missing one of its two arms (a real state under resumability: analyze
+    may run against a partial results.csv) has a NaN delta. That single
+    incomplete task must not discard every other, complete task-pair's
+    signal -- wilcoxon must be computed over the complete pairs only, and
+    still report a real p-value.
+    """
+    import analyze
+
+    rows = []
+    for rep, score in enumerate([0.68, 0.70, 0.72]):
+        rows.append(_row("T1", "vanilla", rep, score))
+    for rep, score in enumerate([0.83, 0.85, 0.87]):
+        rows.append(_row("T1", "yantra", rep, score))
+    for rep, score in enumerate([4.8, 5.0, 5.2]):
+        rows.append(_row("T2", "vanilla", rep, score))
+    for rep, score in enumerate([2.8, 3.0, 3.2]):
+        rows.append(_row("T2", "yantra", rep, score))
+    for rep, score in enumerate([0.78, 0.80, 0.82]):
+        rows.append(_row("T3", "vanilla", rep, score))
+    for rep, score in enumerate([0.58, 0.60, 0.62]):
+        rows.append(_row("T3", "yantra", rep, score))
+    for rep, score in enumerate([0.60, 0.62, 0.64]):
+        rows.append(_row("T6", "vanilla", rep, score))
+    for rep, score in enumerate([0.65, 0.67, 0.69]):
+        rows.append(_row("T6", "yantra", rep, score))
+    # T4: resumability gap -- only the vanilla arm has run so far (partial
+    # results.csv); there are NO yantra rows at all for T4.
+    for rep, score in enumerate([0.50, 0.52, 0.54]):
+        rows.append(_row("T4", "vanilla", rep, score))
+
+    csv_path = tmp_path / "results.csv"
+    _write_results_csv(csv_path, rows)
+
+    complete_rows = [r for r in rows if r["task"] != "T4"]
+    expected_pivot = _expected_pivot(complete_rows)
+    expected_deltas = _expected_deltas(expected_pivot).sort_index()
+    expected_wilcoxon = scipy_stats.wilcoxon(expected_deltas.to_numpy(dtype=float))
+
+    result = analyze.main(csv_path)
+    capsys.readouterr()
+
+    # -- T4's delta must be NaN (missing arm), not silently dropped from
+    # the returned "deltas" series or fabricated as some real value.
+    deltas = result["deltas"]
+    assert "T4" in deltas.index
+    assert pd.isna(deltas["T4"]), "T4 has no yantra rows -- its delta must be NaN, not fabricated"
+
+    # -- the OTHER, complete task-pairs' deltas must be unaffected.
+    for task_id in ("T1", "T2", "T3", "T6"):
+        assert deltas[task_id] == pytest.approx(expected_deltas[task_id], abs=1e-6)
+
+    # -- wilcoxon must be the real scipy result over the COMPLETE
+    # task-pairs only, NOT nan/nan.
+    wilcoxon_result = result["wilcoxon"]
+    assert not pd.isna(wilcoxon_result["pvalue"]), (
+        "a single incomplete task (missing one arm) must not collapse the "
+        "whole wilcoxon result to nan -- it must be computed over the "
+        "complete task-pairs only"
+    )
+    assert not pd.isna(wilcoxon_result["statistic"])
+    assert wilcoxon_result["pvalue"] == pytest.approx(expected_wilcoxon.pvalue, abs=1e-6)
+    assert wilcoxon_result["statistic"] == pytest.approx(
+        expected_wilcoxon.statistic, abs=1e-6
+    )

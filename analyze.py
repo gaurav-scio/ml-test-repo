@@ -53,8 +53,22 @@ def _coerce_leaked(series: pd.Series) -> pd.Series:
     def _to_bool(value: object) -> bool:
         if isinstance(value, bool):
             return value
+        # A missing/blank `leaked` cell is read by pandas as float('nan').
+        # `bool(float('nan'))` is `True` in Python -- if that fell through
+        # to the generic `bool(value)` below it would silently mark every
+        # missing row as leaked and inflate the leakage-by-arm rate. A
+        # missing/NaN/unparseable `leaked` cell counts as NOT leaked.
+        if pd.isna(value):
+            return False
         if isinstance(value, str):
-            return value.strip().lower() == "true"
+            stripped = value.strip().lower()
+            if stripped in ("true", "1", "1.0"):
+                return True
+            if stripped in ("false", "0", "0.0", ""):
+                return False
+            # Unrecognized string: documented fallback to not-leaked
+            # rather than silently guessing True.
+            return False
         return bool(value)
 
     return series.map(_to_bool).astype(bool)
@@ -97,12 +111,23 @@ def _build_deltas(pivot: pd.DataFrame) -> pd.Series:
 def _run_wilcoxon(deltas: pd.Series) -> dict:
     """Wilcoxon signed-rank test on the paired per-task deltas.
 
-    `scipy.stats.wilcoxon` raises on degenerate inputs (all-zero
-    differences, or fewer than the minimum required paired samples). On a
-    normal fixture this reports the real statistic/p-value; on a
-    degenerate one it reports NaNs rather than crashing analyze.py.
+    A task missing one of its two arms (e.g. analyze.py run against a
+    results.csv from a resumed/partial study) has a NaN delta --
+    `scipy.stats.wilcoxon` does NOT raise on NaN input, it silently
+    returns `nan`/`nan` for the WHOLE test, discarding every valid paired
+    task's signal along with the missing one. Drop NaN deltas before
+    calling wilcoxon so a partial results.csv with several complete
+    task-pairs still reports a real p-value over just those complete
+    pairs; the incomplete task is excluded rather than poisoning the rest.
+
+    `scipy.stats.wilcoxon` also raises on other degenerate inputs
+    (all-zero differences, or fewer than the minimum required paired
+    samples after dropping NaNs). On a normal fixture this reports the
+    real statistic/p-value; on a degenerate one it reports NaNs rather
+    than crashing analyze.py.
     """
     values = deltas.sort_index().to_numpy(dtype=float)
+    values = values[~pd.isna(values)]
     try:
         result = scipy_stats.wilcoxon(values)
         return {"statistic": float(result.statistic), "pvalue": float(result.pvalue)}

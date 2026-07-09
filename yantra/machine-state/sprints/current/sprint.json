@@ -14,7 +14,7 @@
     {
       "id": "T-006.1",
       "epic": "E-006",
-      "status": "pending",
+      "status": "done",
       "failing_test": "tests/test_run_study.py::test_builds_shuffled_task_arm_replicate_product",
       "ownership": [
         "tests/test_run_study.py"
@@ -26,7 +26,10 @@
       },
       "waivers_used": 0,
       "kind": "acceptance-compilation",
-      "execution": "in-session"
+      "execution": "in-session",
+      "ownership_actual": [
+        "tests/test_run_study.py"
+      ]
     },
     {
       "id": "T-006.2",
@@ -34,7 +37,8 @@
       "status": "pending",
       "failing_test": "tests/test_run_study.py::test_builds_shuffled_task_arm_replicate_product",
       "ownership": [
-        "src/run_study.py"
+        "src/run_study.py",
+        "run_study.py"
       ],
       "ownership_confidence": "soft",
       "budget": {

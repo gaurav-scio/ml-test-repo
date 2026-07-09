@@ -154,3 +154,5 @@ not as `roadmap.py amend` which rewrites a milestone's whole epic set):
 _Sprint S-2 closed; conventions/gotchas reviewed at the boundary._
 
 _Sprint S-3 closed; conventions/gotchas reviewed at the boundary._
+
+_Sprint S-4 closed; conventions/gotchas reviewed at the boundary._

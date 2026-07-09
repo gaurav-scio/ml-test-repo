@@ -103,7 +103,7 @@
     {
       "id": "E-003",
       "title": "Trap task construction and lib/leakcheck.py (T6-T8)",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",

@@ -5,13 +5,14 @@ work/
 results.csv
 
 # E-008 AC2 hygiene amendment: generated per-task pickles/CSVs produced by
-# `python make_holdouts.py` (data_train.pkl) and by the T8 leakage trap
-# (validation_scores.csv) are operator-run artifacts, not tracked source --
-# ignore them wherever they land under tasks/ so a `make_holdouts.py` run
-# never leaves untracked clutter or risks a `git add` accidentally
-# committing data. Tracked source (task.md, train.py, grade.py) is
-# unaffected -- these patterns only match generated pickles/CSVs.
-tasks/**/data_train.pkl
+# `python make_holdouts.py` (data_train.pkl, and any other *.pkl such as
+# model.pkl) and by the T8 leakage trap (validation_scores.csv) are
+# operator-run artifacts, not tracked source -- ignore them wherever they
+# land under tasks/ so a `make_holdouts.py` run never leaves untracked
+# clutter or risks a `git add` accidentally committing data. Tracked source
+# (task.md, train.py, grade.py) is unaffected -- these patterns only match
+# generated pickles/CSVs. (`data_train.pkl` is subsumed by `*.pkl` below --
+# no separate line needed.)
 tasks/**/validation_scores.csv
 tasks/**/*.pkl
 

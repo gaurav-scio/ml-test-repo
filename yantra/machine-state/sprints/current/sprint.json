@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "S-6",
+  "gate": "soft",
+  "epics": [
+    "E-005"
+  ],
+  "status": "active",
+  "escalation": {
+    "promoted_to_hard": false,
+    "reasons": []
+  },
+  "tasks": [
+    {
+      "id": "T-005.1",
+      "epic": "E-005",
+      "status": "pending",
+      "failing_test": "tests/test_task_prompts.py::test_task_md_prompt_symmetry_across_all_tasks",
+      "ownership": [
+        "tests/test_task_prompts.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "kind": "acceptance-compilation",
+      "execution": "in-session"
+    },
+    {
+      "id": "T-005.2",
+      "epic": "E-005",
+      "status": "pending",
+      "failing_test": "tests/test_task_prompts.py::test_task_md_prompt_symmetry_across_all_tasks",
+      "ownership": [
+        "src/task_prompts.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC1",
+      "criteria": [
+        "AC1",
+        "AC2"
+      ]
+    }
+  ],
+  "cost_baseline": 17
+}

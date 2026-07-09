@@ -174,7 +174,7 @@
     {
       "id": "E-005",
       "title": "task.md prompts and train.py stubs for all 8 tasks",
-      "status": "pending",
+      "status": "active",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -190,7 +190,7 @@
       "depends_on": [
         "E-001"
       ],
-      "sprint": null,
+      "sprint": "S-6",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",

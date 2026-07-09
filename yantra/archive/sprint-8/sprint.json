@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "id": "S-8",
+  "gate": "soft",
+  "epics": [
+    "E-007"
+  ],
+  "status": "closed",
+  "escalation": {
+    "promoted_to_hard": false,
+    "reasons": []
+  },
+  "tasks": [
+    {
+      "id": "T-007.1",
+      "epic": "E-007",
+      "status": "done",
+      "failing_test": "tests/test_analyze.py::test_prints_per_task_delta_table_sign_correct",
+      "ownership": [
+        "tests/test_analyze.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "kind": "acceptance-compilation",
+      "execution": "in-session",
+      "ownership_actual": [
+        "tests/test_analyze.py"
+      ]
+    },
+    {
+      "id": "T-007.2",
+      "epic": "E-007",
+      "status": "done",
+      "failing_test": "tests/test_analyze.py::test_prints_per_task_delta_table_sign_correct",
+      "ownership": [
+        "src/analyze.py",
+        "analyze.py",
+        "tests/test_analyze.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC1",
+      "criteria": [
+        "AC1",
+        "AC2",
+        "AC3"
+      ],
+      "ownership_actual": [
+        "analyze.py"
+      ]
+    }
+  ],
+  "cost_baseline": 22
+}

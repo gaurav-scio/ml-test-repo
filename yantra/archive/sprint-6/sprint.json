@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "id": "S-6",
+  "gate": "soft",
+  "epics": [
+    "E-005"
+  ],
+  "status": "closed",
+  "escalation": {
+    "promoted_to_hard": false,
+    "reasons": []
+  },
+  "tasks": [
+    {
+      "id": "T-005.1",
+      "epic": "E-005",
+      "status": "done",
+      "failing_test": "tests/test_task_prompts.py::test_task_md_prompt_symmetry_across_all_tasks",
+      "ownership": [
+        "tests/test_task_prompts.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "kind": "acceptance-compilation",
+      "execution": "in-session",
+      "ownership_actual": [
+        "tests/test_task_prompts.py"
+      ]
+    },
+    {
+      "id": "T-005.2",
+      "epic": "E-005",
+      "status": "done",
+      "failing_test": "tests/test_task_prompts.py::test_task_md_prompt_symmetry_across_all_tasks",
+      "ownership": [
+        "src/task_prompts.py",
+        "tasks/*/task.md",
+        "tasks/*/train.py",
+        "tasks/T1/task.md",
+        "tasks/T1/train.py",
+        "tasks/T2/task.md",
+        "tasks/T2/train.py",
+        "tasks/T3/task.md",
+        "tasks/T3/train.py",
+        "tasks/T4/task.md",
+        "tasks/T4/train.py",
+        "tasks/T5/task.md",
+        "tasks/T5/train.py",
+        "tasks/T6/task.md",
+        "tasks/T6/train.py",
+        "tasks/T7/task.md",
+        "tasks/T7/train.py",
+        "tasks/T8/task.md",
+        "tasks/T8/train.py"
+      ],
+      "ownership_confidence": "soft",
+      "budget": {
+        "runs": 25,
+        "hours": 8
+      },
+      "waivers_used": 0,
+      "execution": "delegated",
+      "criterion": "AC1",
+      "criteria": [
+        "AC1",
+        "AC2"
+      ],
+      "ownership_actual": [
+        "tasks/T1/task.md",
+        "tasks/T1/train.py",
+        "tasks/T2/task.md",
+        "tasks/T2/train.py",
+        "tasks/T3/task.md",
+        "tasks/T3/train.py",
+        "tasks/T4/task.md",
+        "tasks/T4/train.py",
+        "tasks/T5/task.md",
+        "tasks/T5/train.py",
+        "tasks/T6/task.md",
+        "tasks/T6/train.py",
+        "tasks/T7/task.md",
+        "tasks/T7/train.py",
+        "tasks/T8/task.md",
+        "tasks/T8/train.py"
+      ]
+    }
+  ],
+  "cost_baseline": 17
+}

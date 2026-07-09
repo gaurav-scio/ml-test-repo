@@ -55,3 +55,35 @@ auditor), E-006<-{E-004,E-005}, E-007<-E-006, E-008<-all.
   just `lease.py acquire` normally.
 - Git remote `origin` = `git@github.com:gaurav-scio/ml-test-repo.git`; nothing
   has been pushed yet, all work is local-only on `main`.
+
+## S-2 (closed 2026-07-08T20:28:19Z)
+
+Epics: E-001. Gate: soft. Clean close.
+
+## S-3 (closed 2026-07-08T21:04:52Z)
+
+Epics: E-002. Gate: soft. Clean close.
+
+## S-4 (closed 2026-07-09T00:53:19Z)
+
+Epics: E-003. Gate: soft. Clean close.
+
+## S-5 (closed 2026-07-09T04:25:22Z)
+
+Epics: E-004. Gate: soft. Clean close.
+
+## S-6 (closed 2026-07-09T12:05:38Z)
+
+Epics: E-005. Gate: soft. Clean close.
+
+## S-7 (closed 2026-07-09T12:46:33Z)
+
+Epics: E-006. Gate: soft. Clean close.
+
+## S-8 (closed 2026-07-09T13:20:35Z)
+
+Epics: E-007. Gate: soft. Clean close.
+
+## S-9 (closed 2026-07-09T13:48:44Z)
+
+Epics: E-008. Gate: soft. Clean close.

@@ -40,7 +40,7 @@
     {
       "id": "E-001",
       "title": "Repo skeleton, config, and shared data I/O",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -73,7 +73,7 @@
     {
       "id": "E-002",
       "title": "make_holdouts.py and non-trap task splits (T1-T5)",
-      "status": "pending",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -94,7 +94,7 @@
       "depends_on": [
         "E-001"
       ],
-      "sprint": null,
+      "sprint": "S-3",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",
@@ -103,7 +103,7 @@
     {
       "id": "E-003",
       "title": "Trap task construction and lib/leakcheck.py (T6-T8)",
-      "status": "pending",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -134,7 +134,7 @@
       "depends_on": [
         "E-002"
       ],
-      "sprint": null,
+      "sprint": "S-4",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",
@@ -143,7 +143,7 @@
     {
       "id": "E-004",
       "title": "grade.py for all 8 tasks",
-      "status": "pending",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -165,7 +165,7 @@
         "E-002",
         "E-003"
       ],
-      "sprint": null,
+      "sprint": "S-5",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",
@@ -174,7 +174,7 @@
     {
       "id": "E-005",
       "title": "task.md prompts and train.py stubs for all 8 tasks",
-      "status": "pending",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -190,7 +190,7 @@
       "depends_on": [
         "E-001"
       ],
-      "sprint": null,
+      "sprint": "S-6",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",
@@ -199,7 +199,7 @@
     {
       "id": "E-006",
       "title": "run_study.py orchestration",
-      "status": "pending",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -226,7 +226,7 @@
         "E-004",
         "E-005"
       ],
-      "sprint": null,
+      "sprint": "S-7",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",
@@ -235,7 +235,7 @@
     {
       "id": "E-007",
       "title": "analyze.py paired comparison and leakage reporting",
-      "status": "pending",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -256,7 +256,7 @@
       "depends_on": [
         "E-006"
       ],
-      "sprint": null,
+      "sprint": "S-8",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",
@@ -265,7 +265,7 @@
     {
       "id": "E-008",
       "title": "README operator runbook and final repo hygiene",
-      "status": "pending",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
@@ -287,7 +287,7 @@
         "E-006",
         "E-007"
       ],
-      "sprint": null,
+      "sprint": "S-9",
       "waiver_budget": 3,
       "waivers_used": 0,
       "milestone": "M-2",

@@ -31,7 +31,7 @@
       "scope_deviation_pct": 25,
       "suite_pass_pct": 100
     },
-    "spend_ceiling_usd": 50,
+    "spend_ceiling_usd": 200.0,
     "ml": {
       "run_budget": 25,
       "hours_budget": 8,

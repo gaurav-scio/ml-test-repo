@@ -265,7 +265,7 @@
     {
       "id": "E-008",
       "title": "README operator runbook and final repo hygiene",
-      "status": "active",
+      "status": "done",
       "acceptance_criteria": [
         {
           "id": "AC1",
